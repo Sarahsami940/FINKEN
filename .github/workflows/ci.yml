@@ -92,7 +92,7 @@ jobs:
 
   browser:
     name: Browser and accessibility tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # The Playwright version used here does not support Ubuntu 26.04 yet.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5

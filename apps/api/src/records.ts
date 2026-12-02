@@ -188,7 +188,8 @@ async function upsert(tx: Db, user: AuthUser, spec: CollectionSpec, items: Rec[]
     f.kind === 'date'
       ? '::date'
       : f.kind === 'json'
-        ? '::jsonb'
+        ? // Sent as text: typed as jsonb, postgres.js would encode the JSON string a second time.
+          '::text::jsonb'
         : f.kind === 'money' || f.kind === 'int'
           ? '::bigint'
           : f.kind === 'num'
