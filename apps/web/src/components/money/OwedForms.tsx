@@ -3,12 +3,15 @@ import { currencySymbol, formatMoney, moneyToInput, parseMoney } from '@finken/d
 import { habits, obligationPosition, owedToYouKind, settlementType } from '@finken/domain/money';
 import type { Frequency, ID, Obligation, PersonRole, TransactionType } from '@finken/domain/types';
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAppState } from '../../data/hooks';
+import { useReminders } from '../../data/reminders';
 import { store } from '../../data/store';
 import { Button } from '../ui/Button';
 import { Field, Input, Select, Textarea } from '../ui/Field';
 import { Segmented } from '../ui/Misc';
 import { Modal } from '../ui/Modal';
+import { Tip } from '../ui/Tip';
 import { useToast } from '../ui/Toast';
 import { useRequestId } from '../ui/useRequestId';
 
@@ -146,6 +149,8 @@ const HOW_COUNTED: Record<TransactionType, string> = {
   principal_in: 'This is a repayment of money you lent. It is not counted as income.',
   principal_out: 'This is a repayment of money you borrowed. It is not counted as spending.',
   transfer: '',
+  move_out: '',
+  move_in: '',
 };
 
 type Direction = 'received' | 'paid';
@@ -391,6 +396,7 @@ type LoanDirection = 'borrowed' | 'lent';
 /** Loan: money borrowed or lent, tracked until it is paid back. */
 export function LoanForm({ onClose, personId: presetPerson }: { onClose: () => void; personId?: ID }) {
   const [requestId, nextRequest] = useRequestId();
+  const reminders = useReminders();
   const state = useAppState();
   const toast = useToast();
   const spaceId = state.activeSpaceId ?? '';
@@ -448,6 +454,16 @@ export function LoanForm({ onClose, personId: presetPerson }: { onClose: () => v
 
   return (
     <FormShell title="Loan" formId="loan-form" submitLabel="Save loan" error={error} onClose={onClose} onSubmit={submit}>
+      <Tip
+        id="loan-form"
+        action={
+          !reminders.on && (
+            <Link to="/more/settings" onClick={onClose} className="font-bold text-accent-strong hover:text-accent">
+              Turn on reminders in Settings
+            </Link>
+          )
+        }
+      />
       <Segmented
         label="Direction"
         value={direction}

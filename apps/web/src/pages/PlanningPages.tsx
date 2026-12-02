@@ -8,6 +8,7 @@ import {
   budgetStatus,
   frequencyLabel,
   type GoalStatus,
+  goalCategoryActivity,
   goalStatus,
   monthlyEquivalent,
   needsAttention,
@@ -16,7 +17,7 @@ import {
 import type { Budget, BudgetFrequency, Goal, ID, Recurring, RecurringFrequency } from '@finken/domain/types';
 import { Check, Minus, Pause, PiggyBank, Play, Plus, Repeat, SkipForward, Target, Trash2, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ALERT_STYLE } from '../components/money/budgetStyle';
 import { AmountInput, cleanAmount, FormShell } from '../components/money/OwedForms';
 import { CategoryIcon } from '../components/money/parts';
@@ -27,6 +28,7 @@ import { Field, Input, Select, Textarea } from '../components/ui/Field';
 import { iconFor } from '../components/ui/icons';
 import { Badge, EmptyState, PageHeader, ProgressBar, Segmented } from '../components/ui/Misc';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
+import { Tip } from '../components/ui/Tip';
 import { useToast } from '../components/ui/Toast';
 import { useRequestId } from '../components/ui/useRequestId';
 import { useSpaceData, useSpaceRecords } from '../data/hooks';
@@ -55,13 +57,26 @@ const BUDGET_FREQUENCIES: { value: BudgetFrequency; label: string }[] = [
   { value: 'custom', label: 'Set dates' },
 ];
 
-function BudgetEditor({ spaceId, currency, budget, onClose }: { spaceId: ID; currency: string; budget: Budget | null; onClose: () => void }) {
+function BudgetEditor({
+  spaceId,
+  currency,
+  budget,
+  categoryId: presetCategory,
+  onClose,
+}: {
+  spaceId: ID;
+  currency: string;
+  budget: Budget | null;
+  /** A new budget for this category. */
+  categoryId?: ID;
+  onClose: () => void;
+}) {
   const { categories } = useSpaceData();
   const toast = useToast();
   const expense = categories.filter((c) => c.kind === 'expense');
   const [name, setName] = useState<string | null>(budget?.name ?? null);
   const [amount, setAmount] = useState(budget ? moneyToInput(budget.amount) : '');
-  const [categoryId, setCategoryId] = useState(budget?.categoryId ?? '');
+  const [categoryId, setCategoryId] = useState(budget?.categoryId ?? (expense.some((c) => c.id === presetCategory) ? presetCategory! : ''));
   const [subcategoryId, setSubcategoryId] = useState(budget?.subcategoryId ?? '');
   const [frequency, setFrequency] = useState<BudgetFrequency>(budget?.frequency ?? 'monthly');
   const [startDate, setStartDate] = useState(budget?.startDate ?? `${today().slice(0, 8)}01`);
@@ -109,6 +124,7 @@ function BudgetEditor({ spaceId, currency, budget, onClose }: { spaceId: ID; cur
           onClose={onClose}
           onSubmit={submit}
         >
+          {!budget && <Tip id="budget-form" />}
           <AmountInput
             value={amount}
             currency={currency}
@@ -264,7 +280,11 @@ function BudgetCard({ status, currency, onEdit }: { status: BudgetStatus; curren
 
 export function BudgetsPage() {
   const { space, currency, budgets, transactions } = useSpaceData();
-  const [editor, setEditor] = useState<{ budget: Budget | null } | null>(null);
+  // "Set a budget" from a tip opens a new budget for that category.
+  const [params, setParams] = useSearchParams();
+  const [editor, setEditor] = useState<{ budget: Budget | null; categoryId?: ID } | null>(() =>
+    params.get('category') ? { budget: null, categoryId: params.get('category')! } : null,
+  );
   const statuses = useMemo(() => budgets.map((b) => budgetStatus(b, transactions)), [budgets, transactions]);
   if (!space) return null;
 
@@ -302,6 +322,7 @@ export function BudgetsPage() {
         </Card>
       ) : (
         <>
+          <Tip id="budgets-pace" className="mb-4" />
           {warnings.length > 0 && (
             <Card className="mb-4 !p-5">
               <h2 className="text-[13px] font-bold uppercase tracking-wide text-ink-3">Worth a look</h2>
@@ -346,7 +367,19 @@ export function BudgetsPage() {
         </>
       )}
 
-      {editor && <BudgetEditor key={editor.budget?.id ?? 'new'} spaceId={space.id} currency={currency} budget={editor.budget} onClose={() => setEditor(null)} />}
+      {editor && (
+        <BudgetEditor
+          key={editor.budget?.id ?? 'new'}
+          spaceId={space.id}
+          currency={currency}
+          budget={editor.budget}
+          categoryId={editor.categoryId}
+          onClose={() => {
+            setEditor(null);
+            if (params.has('category')) setParams({}, { replace: true });
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -370,11 +403,13 @@ function GoalEditor({ spaceId, currency, goal, onClose }: { spaceId: ID; currenc
   const [targetDate, setTargetDate] = useState(goal?.targetDate ?? '');
   const [icon, setIcon] = useState(goal?.icon ?? 'coins');
   const [description, setDescription] = useState(goal?.description ?? '');
+  const [categoryId, setCategoryId] = useState(goal?.categoryId ?? '');
+  const { categories } = useSpaceData();
   const [error, setError] = useState<string | null>(null);
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const draft = { name, targetAmount: parseMoney(target), targetDate: targetDate || undefined, icon, description };
+    const draft = { name, targetAmount: parseMoney(target), targetDate: targetDate || undefined, icon, description, categoryId: categoryId || undefined };
     const result = goal ? store.updateGoal(goal.id, draft) : store.addGoal(spaceId, draft, saved ? parseMoney(saved) : 0);
     if (!result.ok) return setError(result.error);
     toast(goal ? 'Goal updated' : `${name.trim()} goal created`);
@@ -383,6 +418,7 @@ function GoalEditor({ spaceId, currency, goal, onClose }: { spaceId: ID; currenc
 
   return (
     <FormShell title={goal ? 'Edit goal' : 'New goal'} formId="goal-form" submitLabel={goal ? 'Save changes' : 'Create goal'} error={error} onClose={onClose} onSubmit={submit}>
+      {!goal && <Tip id="goal-form" />}
       <Field label="What are you saving for?">
         {(id) => (
           <Input
@@ -447,6 +483,21 @@ function GoalEditor({ spaceId, currency, goal, onClose }: { spaceId: ID; currenc
           {(id) => <Input id={id} type="date" value={targetDate} min={today()} max="9999-12-31" onChange={(e) => setTargetDate(e.target.value)} />}
         </Field>
       )}
+      <Field label="Linked category" hint="Optional. A Travel goal linked to Travel shows what you have spent on travel since it began.">
+        {(id) => (
+          <Select id={id} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+            <option value="">None</option>
+            {[...categories]
+              .sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name))
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                  {c.kind === 'income' ? ' (income)' : ''}
+                </option>
+              ))}
+          </Select>
+        )}
+      </Field>
       <fieldset>
         <legend className="mb-2 text-[13px] font-semibold text-ink-2">Icon</legend>
         <div className="flex flex-wrap gap-1.5">
@@ -489,7 +540,7 @@ type GoalAction = 'add' | 'take' | 'edit' | 'delete' | null;
 
 function GoalSheet({ goalId, onClose }: { goalId: ID | null; onClose: () => void }) {
   const [requestId, nextRequest] = useRequestId();
-  const { currency, goals, goalEntries, space } = useSpaceData();
+  const { currency, goals, goalEntries, space, categories, transactions } = useSpaceData();
   const toast = useToast();
   const [action, setAction] = useState<GoalAction>(null);
   const [amount, setAmount] = useState('');
@@ -575,6 +626,22 @@ function GoalSheet({ goalId, onClose }: { goalId: ID | null; onClose: () => void
           </dl>
         </div>
         <p className={cn('mt-3 text-sm font-semibold', line.tone)}>{line.text}</p>
+        {(() => {
+          const linked = goalCategoryActivity(goal, categories, transactions);
+          if (!linked) return null;
+          const income = linked.category.kind === 'income';
+          return (
+            <Link
+              to={`/transactions?type=${income ? 'income' : 'expense'}&category=${linked.category.id}&period=custom&from=${linked.range.from}&to=${linked.range.to}`}
+              className="mt-3 flex items-center justify-between gap-3 rounded-control border border-line px-3.5 py-3 text-sm hover:border-line-strong"
+            >
+              <span className="min-w-0 text-ink-2">
+                {income ? 'Received as' : 'Spent on'} <strong className="font-bold text-ink">{linked.category.name}</strong> since this goal began
+              </span>
+              <span className="money shrink-0 font-bold text-ink">{money(linked.amount)}</span>
+            </Link>
+          );
+        })()}
 
         {moving ? (
           <form onSubmit={save} noValidate className="mt-4 space-y-3 rounded-card border border-line p-4">

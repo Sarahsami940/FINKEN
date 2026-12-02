@@ -19,12 +19,13 @@ import { transactionsLink } from '@finken/domain/dashboard';
 import { formatDay, formatDueLabel, formatMonthYear, today } from '@finken/domain/dates';
 import { formatMoney, formatPercent } from '@finken/domain/format';
 import { changeRatio } from '@finken/domain/money';
+import { planMessage } from '@finken/domain/plans';
 import { buildReport, REPORTS, type ReportKey, reportToCsv } from '@finken/domain/reports';
 import type { Category, CostType, DateRange, Obligation, Person, PersonRole } from '@finken/domain/types';
 import { reportToXlsx } from '@finken/domain/xlsx';
 import { AlertCircle, Download, FileText, Info, Pencil, Plus, Printer, Users } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ExpectedRow, TextLink } from '../components/money/DashboardParts';
 import { ReceivePayForm } from '../components/money/OwedForms';
 import { ObligationEditor, PersonEditor } from '../components/money/OwedSheets';
@@ -36,6 +37,7 @@ import { Input, Select } from '../components/ui/Field';
 import { Badge, EmptyState, PageHeader, Segmented } from '../components/ui/Misc';
 import { useToast } from '../components/ui/Toast';
 import { useSpaceData } from '../data/hooks';
+import { usePlan } from '../data/plan';
 import { store } from '../data/store';
 import { BackButton } from './MoneyPages';
 
@@ -828,6 +830,8 @@ function Cash({ dates, now }: { dates: DateRange; now: string }) {
 
 function Reports({ dates, now }: { dates: DateRange; now: string }) {
   const { space, currency, accounts, categories, transactions, obligations, people } = useSpaceData();
+  const { allows } = usePlan();
+  const navigate = useNavigate();
   const toast = useToast();
   const [key, setKey] = useState<ReportKey>('revenue');
   const report = useMemo(
@@ -850,8 +854,14 @@ function Reports({ dates, now }: { dates: DateRange; now: string }) {
 
   const meta = { space: space?.name ?? '', range: dates, currency };
   // A byte-order mark lets spreadsheet apps read the text correctly.
-  const downloadCsv = () => save(new Blob(['\uFEFF', reportToCsv(report, meta)], { type: 'text/csv;charset=utf-8' }), 'csv');
-  const downloadExcel = () => save(new Blob([reportToXlsx(report, meta) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'xlsx');
+  // Downloads come with Plus once plans apply; every report can still be read here.
+  const downloadable = (go: () => void) => () =>
+    allows('report-downloads') ? go() : toast(planMessage('report-downloads'), { action: { label: 'See plans', onClick: () => navigate('/more/plans') } });
+  const print = downloadable(() => window.print());
+  const downloadCsv = downloadable(() => save(new Blob(['\uFEFF', reportToCsv(report, meta)], { type: 'text/csv;charset=utf-8' }), 'csv'));
+  const downloadExcel = downloadable(() =>
+    save(new Blob([reportToXlsx(report, meta) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'xlsx'),
+  );
 
   return (
     <div>
@@ -884,7 +894,7 @@ function Reports({ dates, now }: { dates: DateRange; now: string }) {
               <Button size="sm" icon={<Download className="size-4" />} onClick={downloadCsv}>
                 CSV
               </Button>
-              <Button size="sm" icon={<Printer className="size-4" />} onClick={() => window.print()}>
+              <Button size="sm" icon={<Printer className="size-4" />} onClick={print}>
                 Print or PDF
               </Button>
             </div>

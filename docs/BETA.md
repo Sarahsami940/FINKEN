@@ -31,6 +31,7 @@ npm run beta -w @finken/api -- revoke --wave 2                         # unused 
 npm run beta -w @finken/api -- feedback                                # feedback not looked at yet (--all for everything)
 npm run beta -w @finken/api -- mark --id 12 --status seen              # or done
 npm run beta -w @finken/api -- report                                  # the launch gates; exits 1 until all pass (--json for a log line)
+npm run beta -w @finken/api -- plan sana@example.com plus              # give someone a plan (Free, Plus or Business) until payments are connected
 ```
 
 Codes are printed once. Send each to its person directly, never in a shared channel. A lost code can't be shown again, so make a new one.

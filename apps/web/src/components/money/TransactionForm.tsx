@@ -4,6 +4,7 @@ import { currencySymbol, moneyToInput, parseMoney } from '@finken/domain/format'
 import { habits, isPrincipal, refundedAmount, transactionLabel, validateDraft } from '@finken/domain/money';
 import type { ID, Transaction, TransactionType } from '@finken/domain/types';
 import { type FormEvent, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppState } from '../../data/hooks';
 import { store } from '../../data/store';
 import { track } from '../../data/usage';
@@ -12,6 +13,7 @@ import { cn } from '../ui/cn';
 import { Field, Input, Select, Textarea } from '../ui/Field';
 import { Segmented } from '../ui/Misc';
 import { Modal } from '../ui/Modal';
+import { FIRST_EXPENSE_TIP } from '../ui/Tip';
 import { useToast } from '../ui/Toast';
 import { useRequestId } from '../ui/useRequestId';
 import { CategoryIcon } from './parts';
@@ -46,6 +48,8 @@ const SAVED: Record<TransactionType, string> = {
   refund: 'Refund saved',
   principal_in: 'Saved',
   principal_out: 'Saved',
+  move_out: 'Move saved',
+  move_in: 'Move saved',
 };
 
 /** Keeps digits and a single decimal point. */
@@ -65,6 +69,7 @@ export function TransactionForm({ request, onClose }: TransactionFormProps) {
   const [requestId, nextRequest] = useRequestId();
   const state = useAppState();
   const toast = useToast();
+  const navigate = useNavigate();
   const { refundOf, capture } = request;
   const source = request.edit ?? request.copyFrom;
   const editing = Boolean(request.edit);
@@ -147,7 +152,17 @@ export function TransactionForm({ request, onClose }: TransactionFormProps) {
     if (!editing && (type === 'expense' || type === 'income' || type === 'transfer')) track(`add:${type}`);
 
     const elsewhere = spaceId !== state.activeSpaceId && space ? ` in ${space.name}` : '';
-    toast(editing ? 'Changes saved' : `${SAVED[type]}${elsewhere}`);
+    // Did you know? After a first expense in a category with no budget, once (brief §32).
+    const budgeted = state.budgets.some((b) => b.spaceId === spaceId && b.categoryId === category?.id);
+    if (!editing && !elsewhere && type === 'expense' && category && !budgeted && !state.tipsSeen.includes(FIRST_EXPENSE_TIP)) {
+      store.seeTip(FIRST_EXPENSE_TIP);
+      const id = category.id;
+      toast(`Expense saved. Did you know? You can set a budget for ${category.name}.`, {
+        action: { label: 'Set a budget', onClick: () => navigate(`/money/budgets?category=${id}`) },
+      });
+    } else {
+      toast(editing ? 'Changes saved' : `${SAVED[type]}${elsewhere}`);
+    }
     onClose();
   }
 
@@ -280,6 +295,7 @@ export function TransactionForm({ request, onClose }: TransactionFormProps) {
                 })}
               </div>
             )}
+            {category?.notes && <p className="mt-2 text-[13px] leading-relaxed text-ink-3">{category.notes}</p>}
           </fieldset>
         )}
 

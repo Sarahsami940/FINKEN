@@ -76,6 +76,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
       text('color', 'color', { max: 40, fallback: '' }),
       { key: 'subcategories', col: 'subcategories', kind: 'json', required: true },
       text('costType', 'cost_type', { oneOf: ['direct', 'operating'] }),
+      text('notes', 'notes', { max: 400 }),
     ],
   },
   people: {
@@ -137,7 +138,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
     table: 'transactions',
     fields: [
       ...inSpace,
-      req(text('type', 'type', { oneOf: ['expense', 'income', 'transfer', 'refund', 'principal_in', 'principal_out'] })),
+      req(text('type', 'type', { oneOf: ['expense', 'income', 'transfer', 'refund', 'principal_in', 'principal_out', 'move_out', 'move_in'] })),
       req(money('amount', 'amount')),
       req(text('currency', 'currency', { max: 3 })),
       id('categoryId', 'category_id'),
@@ -150,6 +151,8 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
       id('obligationId', 'obligation_id'),
       id('refundOfId', 'refund_of_id'),
       id('recurringId', 'recurring_id'),
+      id('otherSpaceId', 'other_space_id'),
+      id('pairId', 'pair_id'),
       text('notes', 'notes', { max: 2000 }),
       req(text('status', 'status', { oneOf: ['confirmed', 'pending'] })),
     ],
@@ -178,6 +181,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
       date('targetDate', 'target_date'),
       text('description', 'description', { max: 500, fallback: '' }),
       text('icon', 'icon', { max: 40, fallback: '' }),
+      id('categoryId', 'category_id'),
     ],
   },
   goalEntries: {

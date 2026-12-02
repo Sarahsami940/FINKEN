@@ -25,6 +25,7 @@ import { cn } from '../components/ui/cn';
 import { Input } from '../components/ui/Field';
 import { iconFor } from '../components/ui/icons';
 import { Badge, EmptyState, ProgressBar } from '../components/ui/Misc';
+import { Tip } from '../components/ui/Tip';
 import { useAppState, useSpaceData } from '../data/hooks';
 
 function greeting(): string {
@@ -168,6 +169,16 @@ export function HomePage() {
           </Link>
         </div>
       </header>
+
+      <Tip
+        id="ask-finken"
+        className="mb-4"
+        action={
+          <Link to="/search" className="font-bold text-accent-strong hover:text-accent">
+            Ask a question
+          </Link>
+        }
+      />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="-mx-4 max-w-[calc(100%+2rem)] overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:max-w-full sm:px-0">

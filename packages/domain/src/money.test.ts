@@ -5,6 +5,7 @@ import {
   filterTransactions,
   type IntegrityContext,
   interestPaid,
+  isPairOf,
   movementKind,
   nextDueDate,
   obligationPosition,
@@ -128,8 +129,46 @@ describe('income, spending and net', () => {
       tx('transfer', 100, { toAccountId: 'cash' }),
       tx('principal_in', 400),
       tx('principal_out', 90),
+      tx('move_in', 300, { otherSpaceId: 's2', pairId: 'x' }),
+      tx('move_out', 120, { accountId: 'cash', otherSpaceId: 's2', pairId: 'y' }),
     ];
     expect(totalBalance(accounts.slice(0, 2), list) - 1200).toBe(summarize(list).cashChange);
+  });
+});
+
+describe('moving money between Spaces', () => {
+  // Paying yourself 600 from Business (s2) into Personal (s1).
+  const out = tx('move_out', 600, { id: 'm-out', spaceId: 's2', accountId: 'elsewhere', otherSpaceId: SPACE, pairId: 'm-in' });
+  const into = tx('move_in', 600, { id: 'm-in', otherSpaceId: 's2', pairId: 'm-out' });
+
+  it('is never income or spending, in either Space, but changes the balances', () => {
+    expect(summarize([into])).toMatchObject({ income: 0, spent: 0, net: 0, movedIn: 600, movedOut: 0, cashChange: 600 });
+    expect(summarize([out])).toMatchObject({ income: 0, spent: 0, net: 0, movedIn: 0, movedOut: 600, cashChange: -600 });
+    expect(totalBalance(accounts.slice(0, 2), [into]) - 1200).toBe(600);
+    expect(accountBalances([accounts[2]], [out])[0].balance).toBe(-600);
+    expect(spendingByCategory([out], categories)).toEqual([]);
+  });
+
+  it('knows its two halves, and that they must agree', () => {
+    expect(isPairOf(out, into)).toBe(true);
+    expect(isPairOf(into, out)).toBe(true);
+    expect(isPairOf(out, { ...into, amount: 599 })).toBe(false);
+    expect(isPairOf(out, { ...into, date: '2026-03-11' })).toBe(false);
+    expect(isPairOf(out, { ...into, type: 'move_out' })).toBe(false);
+    expect(isPairOf(out, undefined)).toBe(false);
+  });
+
+  it('needs the other Space, which must be a different one, and takes no category', () => {
+    expect(checkTransaction(draft('move_in', 600), ctx())).toBe('Choose which Space the money came from.');
+    expect(checkTransaction(draft('move_out', 600, { pairId: 'x' }), ctx())).toBe('Choose which Space the money goes to.');
+    expect(checkTransaction(draft('move_in', 600, { otherSpaceId: SPACE, pairId: 'x' }), ctx())).toBe('Choose two different Spaces.');
+    expect(checkTransaction(draft('move_in', 600, { otherSpaceId: 's2', pairId: 'x', categoryId: 'salary' }), ctx())).toBeNull();
+  });
+
+  it('can be listed on its own', () => {
+    const list = [into, tx('income', 100), tx('transfer', 5, { toAccountId: 'cash' })];
+    expect(filterTransactions(list, { type: 'moved' }).map((t) => t.id)).toEqual(['m-in']);
+    expect(transactionLabel(out)).toBe('Moved to another Space');
   });
 });
 

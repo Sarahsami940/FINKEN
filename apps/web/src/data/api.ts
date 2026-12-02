@@ -167,6 +167,9 @@ export interface Me {
   /** How this person signs in: a Finken password, an outside provider, or the development sign-in. */
   signIn?: 'password' | 'provider' | 'development';
   emailVerified?: boolean;
+  /** The person's plan, and whether the server applies plans yet (not during the beta). */
+  plan?: 'free' | 'plus' | 'business';
+  plansOn?: boolean;
 }
 
 const toUser = (me: Me): User => ({ id: me.id, name: me.name, email: me.email ?? undefined, isGuest: false, timeZone: me.timeZone });

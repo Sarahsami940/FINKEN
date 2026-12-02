@@ -21,6 +21,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { isPlan, PLAN_INFO, type Plan } from '@finken/domain/plans';
 import { isUsageEvent } from '@finken/domain/usage';
 import type { Config } from './config';
 import { loadConfig } from './config';
@@ -376,7 +377,15 @@ const HELP = `Finken beta commands:
   feedback [--all]       Feedback not looked at yet (or everything).
   mark --id N --status seen|done
                          Mark feedback as looked at, or dealt with.
-  report [--json]        The launch gates. Exits 1 until every gate passes.`;
+  report [--json]        The launch gates. Exits 1 until every gate passes.
+  plan EMAIL free|plus|business
+                         Give someone a plan (until payments are connected).`;
+
+/** Puts a person on a plan. Returns false when no account has that email. */
+export async function setPlan(db: Db, email: string, plan: Plan): Promise<boolean> {
+  const rows = await db.query('update users set plan = $2, plan_changed_at = now() where lower(email) = lower($1) returning id', [email.trim(), plan]);
+  return rows.length > 0;
+}
 
 export async function runCommand(db: Db, argv: string[], print: (line: string) => void = console.log): Promise<number> {
   const { positionals, values } = parseArgs({
@@ -433,6 +442,13 @@ export async function runCommand(db: Db, argv: string[], print: (line: string) =
       const gates = launchGates(facts);
       print(values.json ? JSON.stringify({ msg: 'launch report', ready: gates.every((g) => g.ok), gates, facts }) : formatReport(facts, gates));
       return gates.every((g) => g.ok) ? 0 : 1;
+    }
+    case 'plan': {
+      const [, email, plan] = positionals;
+      if (!email || !isPlan(plan)) throw new Error('Usage: plan EMAIL free|plus|business');
+      const ok = await setPlan(db, email, plan);
+      print(ok ? `${email} is now on ${PLAN_INFO[plan].name}.` : `No account has the email ${email}.`);
+      return ok ? 0 : 1;
     }
     default:
       print(HELP);

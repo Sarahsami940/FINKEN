@@ -1,6 +1,7 @@
 import { parseISODate } from '@finken/domain/dates';
 import { SPACE_TYPE_META } from '@finken/domain/defaults';
 import { CURRENCIES, DEFAULT_CURRENCY } from '@finken/domain/format';
+import { planMessage } from '@finken/domain/plans';
 import type { Space, SpaceType } from '@finken/domain/types';
 import { Archive, ArchiveRestore, Check, ChevronRight, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -19,6 +20,7 @@ import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { account } from '../data/account';
 import { useAppState } from '../data/hooks';
+import { usePlan } from '../data/plan';
 import { store } from '../data/store';
 import { BackLink } from './MoneyPages';
 
@@ -69,11 +71,16 @@ function SpaceEditor({ space, onClose }: { space: Space | null; onClose: () => v
   const [description, setDescription] = useState(space?.description ?? '');
   const [currency, setCurrency] = useState(space?.currency ?? DEFAULT_CURRENCY);
   const [error, setError] = useState<string | null>(null);
+  const { allows } = usePlan();
+  const { spaces, user } = useAppState();
 
   function submit(e: FormEvent) {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return setError('Give this Space a name.');
+    // What the person's plan includes (only once plans apply).
+    if (!space && type === 'business' && !allows('business-space')) return setError(`${planMessage('business-space')} See Plans in More.`);
+    if (!space && spaces.some((s) => s.ownerId === user?.id) && !allows('more-spaces')) return setError(`${planMessage('more-spaces')} See Plans in More.`);
     const draft = { name: trimmed, type, icon, description: description.trim(), currency };
     if (space) {
       store.updateSpace(space.id, draft);

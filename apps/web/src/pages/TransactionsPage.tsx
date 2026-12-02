@@ -14,7 +14,7 @@ import { EmptyState, PageHeader, Segmented } from '../components/ui/Misc';
 import { useAppState, useSpaceData } from '../data/hooks';
 import { store } from '../data/store';
 
-type TypeFilter = TransactionType | 'owed' | 'all';
+type TypeFilter = TransactionType | 'owed' | 'moved' | 'all';
 
 const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -23,6 +23,7 @@ const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
   { value: 'transfer', label: 'Transfers' },
   { value: 'refund', label: 'Refunds' },
   { value: 'owed', label: 'Money owed' },
+  { value: 'moved', label: 'Between Spaces' },
 ];
 const TYPES = new Set<string>(TYPE_OPTIONS.map((o) => o.value));
 

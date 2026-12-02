@@ -49,6 +49,8 @@ const TYPE_LABEL: Record<Transaction['type'], string> = {
   refund: 'Refund',
   principal_in: 'Loan or repayment in',
   principal_out: 'Loan or repayment out',
+  move_out: 'Moved to another Space',
+  move_in: 'Moved from another Space',
 };
 
 export interface ReportInput {

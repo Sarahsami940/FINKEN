@@ -28,11 +28,11 @@ const labelFor = (screen: string) => SCREEN_LABEL[screen] ?? screen.charAt(0).to
 const MAX = 2000;
 
 /** Feedback in the person's own words. The screen it is about is sent with it, and shown so nothing is hidden. */
-export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function FeedbackDialog({ open, onClose, initialMessage }: { open: boolean; onClose: () => void /** Starts the message, as an idea. */; initialMessage?: string }) {
   const { pathname } = useLocation();
   const toast = useToast();
-  const [kind, setKind] = useState<FeedbackKind>('problem');
-  const [message, setMessage] = useState('');
+  const [kind, setKind] = useState<FeedbackKind>(initialMessage ? 'idea' : 'problem');
+  const [message, setMessage] = useState(initialMessage ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const screen = screenName(pathname);

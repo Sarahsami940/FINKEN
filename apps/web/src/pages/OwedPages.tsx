@@ -3,13 +3,14 @@ import { formatDay, formatDueLabel, formatRelativeDay } from '@finken/domain/dat
 import { formatMoney } from '@finken/domain/format';
 import { type ObligationPosition, obligationPosition, obligationStatus, type PersonSummary, personHistory, personSummaries } from '@finken/domain/money';
 import type { ID, ObligationKind, Person } from '@finken/domain/types';
-import { HandCoins, Mail, Pencil, Phone, Plus, Trash2, Users } from 'lucide-react';
+import { HandCoins, Mail, MessageCircle, Pencil, Phone, Plus, Trash2, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAddFlow } from '../components/money/AddFlow';
 import { LoanForm } from '../components/money/OwedForms';
 import { KIND_WORDS, ObligationEditor, ObligationSheet, PersonEditor } from '../components/money/OwedSheets';
 import { TransactionItem } from '../components/money/parts';
+import { RemindDialog } from '../components/money/RemindDialog';
 import { Button, IconButton } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
@@ -305,7 +306,7 @@ export function PeoplePage() {
   );
 }
 
-type PersonAction = 'receivable' | 'payable' | 'loan' | 'edit' | 'delete' | null;
+type PersonAction = 'receivable' | 'payable' | 'loan' | 'edit' | 'delete' | 'remind' | null;
 
 export function PersonPage() {
   const { personId } = useParams();
@@ -313,7 +314,9 @@ export function PersonPage() {
   const { openDetail } = useAddFlow();
   const navigate = useNavigate();
   const toast = useToast();
-  const [action, setAction] = useState<PersonAction>(null);
+  // "Remind Ali" from Insights opens the reminder straight away.
+  const [params, setParams] = useSearchParams();
+  const [action, setAction] = useState<PersonAction>(params.get('remind') === '1' ? 'remind' : null);
   const [openId, setOpenId] = useState<ID | null>(null);
 
   const person = people.find((p) => p.id === personId);
@@ -354,6 +357,11 @@ export function PersonPage() {
           <p className={cn('money mt-0.5 text-[15px] font-bold', phrase.tone)}>{phrase.text}</p>
         </div>
         <div className="flex items-center gap-1">
+          {summary.owesYou > 0 && (
+            <Button size="sm" variant="primary" icon={<MessageCircle className="size-4" />} onClick={() => setAction('remind')} className="mr-1">
+              Remind {person.name.split(/\s+/)[0]}
+            </Button>
+          )}
           <IconButton label={`Edit ${person.name}`} onClick={() => setAction('edit')}>
             <Pencil className="size-4" />
           </IconButton>
@@ -470,6 +478,15 @@ export function PersonPage() {
       <ObligationSheet key={openId ?? 'none'} id={openId} onClose={() => setOpenId(null)} />
       {(action === 'receivable' || action === 'payable') && <ObligationEditor kind={action} personId={person.id} onClose={() => setAction(null)} />}
       {action === 'loan' && <LoanForm personId={person.id} onClose={() => setAction(null)} />}
+      {action === 'remind' && (
+        <RemindDialog
+          person={person}
+          onClose={() => {
+            setAction(null);
+            if (params.has('remind')) setParams({}, { replace: true });
+          }}
+        />
+      )}
       {action === 'edit' && <PersonEditor person={person} spaceId={space.id} onClose={() => setAction(null)} />}
       <ConfirmDialog
         open={action === 'delete'}

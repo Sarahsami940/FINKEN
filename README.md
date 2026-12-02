@@ -127,6 +127,7 @@ Transaction types:
 | `refund` | Money back for an expense | Lowers spending in that category; never income |
 | `principal_in` | A loan received, or money you lent coming back | Neither |
 | `principal_out` | Money lent, or a loan repaid | Neither |
+| `move_out` / `move_in` | Money moved to, or from, another of your Spaces (paying yourself from Business into Personal). One half in each Space; they point at each other (`pairId`, `otherSpaceId`) | Neither |
 
 ## 5. Business rules
 
@@ -146,6 +147,7 @@ Transaction types:
 
 **Money**
 - Transfers are never income or spending. Loan principal is never income or spending, in either direction.
+- Money moved between Spaces is never income or spending in either Space, so profit and budgets stay as they were; only balances change, and business cash flow shows it as "Moved to or from your other Spaces". Both Spaces must be active, in the same currency and ones the person can change. The two halves are made, changed and deleted together, and undo puts both back. Sending a move to a different Space replaces both halves, since records never change Space.
 - A refund lowers spending in the original category, is never income, and cannot exceed what is left of the expense. An expense with refunds cannot be deleted or reduced below them.
 - Deleting a category leaves its transactions as Uncategorised. An account with transactions can only be archived.
 
@@ -155,6 +157,7 @@ Transaction types:
 - Someone's share of an expense you paid comes back as a refund of that expense, not income. Shares can never exceed the expense.
 - Loan interest is real spending (or income, on money lent) and never reduces what is owed; the rate is a reminder only. A loan's next due date comes from its instalments, capped at the final date.
 - A person with history cannot be removed; an obligation with payments can be written off but not deleted.
+- **Remind** (on a person who owes you, on each receivable or loan they owe, and on the Insight "Remind Ali") writes a polite message from the records: what is still owed, item by item, and when it was due. A business writes to a customer more formally, signed with the business's name. WhatsApp or the phone's messages app opens with the message filled in, and the person presses send there; Finken itself sends nothing. A number written the Pakistani way (0300 …) gets the 92 code; a new number is kept on the person (`packages/domain/src/owedReminder.ts`).
 
 **Planning**
 - Budgets count expenses less refunds in their category and dates. Transfers, loans and goal savings never count. Projections use up to three earlier periods; a new budget uses a straight line and stays quiet for the first fifth of its period. Overlapping budgets are separate limits.
@@ -167,6 +170,9 @@ Transaction types:
 - Insights appear only when records support them (for example category changes need at least Rs. 1,000 last month; unusual spending needs four earlier expenses in that category).
 - Safe to Spend runs from today to month end: available money, less money set aside for goals, bills and regular payments, repayments and money owed falling due, what budgets still plan to spend (less bills already counted), and what dated goals still need this month. Expected income is shown, never counted.
 - Money Health averages up to six factors and shows nothing until at least two can be measured. It is not a credit score.
+- "Did you know?" tips (`apps/web/src/components/ui/Tip.tsx`) appear where they help, instead of a tutorial: asking Finken questions (Home), budgets (new budget, Budgets), loans (with a link to turn on reminders), money owed to you, goals, and, after a first expense in a category with no budget, "You can set a budget for Food" with a button that opens that budget. Each shows once; "Got it" hides it on that device.
+- One-tap repeats: something recorded with the same description, amount and category at least three times in 45 days is offered at the top of Add ("Office lunch — Rs. 650?"), and one tap saves it for today, with undo. Monthly bills, regular payments and money owed are left out, and nothing already recorded today is offered (`packages/domain/src/repeats.ts`).
+- A category can carry a note saying what belongs in it, shown when it is chosen. A goal can be linked to a category; its page shows the money in that category since the goal began.
 - Search answers only from matching records; words it does not recognise are searched as text, and unknown names are reported rather than guessed.
 
 **Business**

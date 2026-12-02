@@ -1,3 +1,4 @@
+import type { Plan } from '@finken/domain/plans';
 import { createRemoteJWKSet, type JWTPayload, jwtVerify, SignJWT } from 'jose';
 import type { Config } from './config';
 import type { Db } from './db';
@@ -26,6 +27,7 @@ export interface AuthUser {
   /** Signs in with a Finken password (as opposed to an outside provider or the development sign-in). */
   hasPassword: boolean;
   emailVerified: boolean;
+  plan: Plan;
 }
 
 export type Verifier = (token: string) => Promise<Identity>;
@@ -84,10 +86,11 @@ export async function userFor(db: Db, identity: Identity, create = true): Promis
     seen: boolean;
     has_password: boolean;
     verified: boolean;
+    plan: Plan;
   };
   const COLUMNS = `id, email, name, time_zone, beta_joined_at is not null as joined, usage_consent as usage,
     coalesce(last_seen_on = (now() at time zone 'utc')::date, false) as seen,
-    password_hash is not null as has_password, email_verified_at is not null as verified`;
+    password_hash is not null as has_password, email_verified_at is not null as verified, plan`;
   const find = () => db.query<Row>(`select ${COLUMNS} from users where auth_subject = $1`, [identity.subject]);
   let [row] = await find();
   if (!row && !create) throw new Error('No such account');
@@ -110,5 +113,6 @@ export async function userFor(db: Db, identity: Identity, create = true): Promis
     seenToday: row.seen,
     hasPassword: row.has_password,
     emailVerified: row.verified,
+    plan: row.plan,
   };
 }

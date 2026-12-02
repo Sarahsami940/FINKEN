@@ -21,6 +21,7 @@ function page<M, K extends keyof M>(load: () => Promise<M>, name: K) {
   return lazy(async () => ({ default: (await load())[name] as ComponentType }));
 }
 const TodayPage = page(() => import('./pages/TodayPage'), 'TodayPage');
+const PlansPage = page(() => import('./pages/PlansPage'), 'PlansPage');
 const SearchPage = page(() => import('./pages/SearchPage'), 'SearchPage');
 const BusinessPage = page(() => import('./pages/BusinessPage'), 'BusinessPage');
 const InsightsPage = page(() => import('./pages/InsightsPage'), 'InsightsPage');
@@ -113,6 +114,7 @@ export function App() {
               <Route path="more/categories" element={<CategoriesPage />} />
               <Route path="more/settings" element={<SettingsPage />} />
               <Route path="more/import" element={<ImportPage />} />
+              <Route path="more/plans" element={<PlansPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

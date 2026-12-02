@@ -3,6 +3,7 @@ import {
   ChartNoAxesColumn,
   Ellipsis,
   FileUp,
+  Gem,
   HandCoins,
   Handshake,
   House,
@@ -56,5 +57,6 @@ export const MORE_SECTIONS: (NavItem & { summary: string })[] = [
   { to: '/more/spaces', label: 'Spaces', icon: Layers, summary: 'Keep personal, family and business money apart.' },
   { to: '/more/categories', label: 'Categories', icon: Tags, summary: 'How your income and spending are grouped.' },
   { to: '/more/import', label: 'Import from a file', icon: FileUp, summary: 'Bring in a bank or wallet statement, or a spreadsheet, as a CSV file.' },
+  { to: '/more/plans', label: 'Plans', icon: Gem, summary: 'Finken Free, Plus and Business: what each includes.' },
   { to: '/more/settings', label: 'Settings and profile', icon: Settings, summary: 'Your name, demo data and storage.' },
 ];

@@ -8,7 +8,7 @@
  */
 import { addDays, addMonths, diffDays, inRange, monthRange, parseISODate, today, toISODate, weekRange } from './dates';
 import { formatMoney, MINOR_UNITS } from './format';
-import type { Budget, DateRange, Goal, GoalEntry, ID, ISODate, Recurring, Transaction } from './types';
+import type { Budget, Category, DateRange, Goal, GoalEntry, ID, ISODate, Recurring, Transaction } from './types';
 
 // ── Budgets ────────────────────────────────────────────────────────────────
 
@@ -290,4 +290,34 @@ export function budgetHistory(budget: Budget, transactions: Transaction[], ancho
  */
 export function occurrenceId(recurringId: ID, dueDate: ISODate): ID {
   return `${recurringId}@${dueDate}`;
+}
+
+export interface GoalCategoryActivity {
+  category: Category;
+  /** Spending (less refunds) in a spending category, or money received in an income category. */
+  amount: number;
+  count: number;
+  /** From the day the goal was created, to `anchor`. */
+  range: DateRange;
+}
+
+/**
+ * The money in a goal's linked category since the goal began: a Travel goal
+ * shows what has been spent on travel since. Null when it has no category,
+ * or the category is gone.
+ */
+export function goalCategoryActivity(goal: Goal, categories: Category[], transactions: Transaction[], anchor: ISODate = today()): GoalCategoryActivity | null {
+  const category = categories.find((c) => c.id === goal.categoryId && c.spaceId === goal.spaceId);
+  if (!category) return null;
+  const range = { from: goal.createdAt.slice(0, 10), to: anchor };
+  let amount = 0;
+  let count = 0;
+  for (const t of transactions) {
+    if (t.spaceId !== goal.spaceId || t.categoryId !== category.id || !inRange(t.date, range)) continue;
+    const sign = category.kind === 'income' ? (t.type === 'income' ? 1 : 0) : t.type === 'expense' ? 1 : t.type === 'refund' ? -1 : 0;
+    if (!sign) continue;
+    amount += sign * t.amount;
+    count++;
+  }
+  return { category, amount, count, range };
 }

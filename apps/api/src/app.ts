@@ -1,5 +1,6 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { isValidTimeZone } from '@finken/domain/dates';
+import { planAllows, planMessage } from '@finken/domain/plans';
 import Fastify, { type FastifyReply, type FastifyRequest, type FastifyServerOptions, LogController } from 'fastify';
 import { z } from 'zod';
 import { deleteAccount, exportAccount } from './account';
@@ -19,7 +20,7 @@ import { SignInError, SignInService } from './signIn';
 export interface AppDeps {
   db: Db;
   config: Pick<Config, 'NODE_ENV' | 'LOG_LEVEL' | 'AUTH_MODE'> &
-    Partial<Pick<Config, 'AUTH_SECRET' | 'APP_URL' | 'SMTP_URL' | 'MAIL_FROM'>> &
+    Partial<Pick<Config, 'AUTH_SECRET' | 'APP_URL' | 'SMTP_URL' | 'MAIL_FROM' | 'PLANS'>> &
     Partial<Pick<Config, 'AUTH_ISSUER' | 'AUTH_AUDIENCE' | 'AUTH_JWKS_URL' | 'AUTH_DEV_SECRET' | 'RATE_LIMIT_PER_MINUTE' | 'METRICS_TOKEN' | 'VAPID_PUBLIC_KEY'>> & {
       BETA_ACCESS?: BetaAccess;
     };
@@ -83,7 +84,7 @@ const Feedback = z.object({
   screen: z.string().max(60).optional(),
   release: z.string().max(40).optional(),
 });
-const InviteRole = z.object({ role: z.enum(['editor', 'viewer'], 'Choose whether they can edit or only view.') });
+const InviteRole = z.object({ role: z.enum(['editor', 'accountant', 'viewer'], 'Choose whether they can edit, review as an accountant, or only view.') });
 const SpaceCode = z.object({ code: z.string().trim().min(1, 'Enter the invite code.').max(40) });
 const Usage = z.object({ events: z.array(z.object({ name: z.string().max(40), n: z.number().int().min(1).max(1000) })).max(100) });
 
@@ -186,6 +187,8 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
     usage: u.usage,
     signIn: u.hasPassword ? 'password' : config.AUTH_MODE === 'oidc' ? 'provider' : 'development',
     emailVerified: u.emailVerified,
+    plan: u.plan,
+    plansOn: config.PLANS === 'on',
   });
   const metrics = new Metrics();
   app.decorate('metrics', metrics);
@@ -454,7 +457,7 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
     /** Saves and deletes, all or nothing. */
     api.post('/v1/batch', async (req, reply) => {
       if (limited('batch', req.user.id, reply)) return reply;
-      const result = await applyBatch(db, req.user, (req.body ?? {}) as never);
+      const result = await applyBatch(db, req.user, (req.body ?? {}) as never, config.PLANS === 'on');
       metrics.records.inc({}, result.written + result.deleted);
       return result;
     });
@@ -536,6 +539,8 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
     /** The owner invites one person, as an editor or a viewer. */
     api.post<SpaceParams>('/v1/spaces/:spaceId/invites', async (req, reply) => {
       const { role } = InviteRole.parse(req.body ?? {});
+      const feature = role === 'accountant' ? 'accountant' : 'sharing';
+      if (!planAllows(req.user.plan, feature, config.PLANS === 'on')) return reply.code(403).send({ error: planMessage(feature) });
       return reply.code(201).send(await createInvite(db, req.params.spaceId, req.user.id, role));
     });
 

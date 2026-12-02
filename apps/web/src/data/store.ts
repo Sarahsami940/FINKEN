@@ -15,7 +15,7 @@ import { MAX_IMPORT_ROWS } from '@finken/domain/csvImport';
 import { deviceTimeZone, isValidTimeZone, setTimeZone, today } from '@finken/domain/dates';
 import { defaultAccounts, defaultCategories } from '@finken/domain/defaults';
 import { isMinorAmount } from '@finken/domain/format';
-import { checkTransaction, isPrincipal, obligationPosition, openingType, settlementType, sharedAmount } from '@finken/domain/money';
+import { checkTransaction, isPairOf, isPrincipal, isSpaceMove, obligationPosition, openingType, settlementType, sharedAmount } from '@finken/domain/money';
 import { goalSaved, nextRecurringDate } from '@finken/domain/planning';
 import { buildSeed } from '@finken/domain/seed';
 import type {
@@ -70,6 +70,8 @@ export interface AppState {
   goalEntries: GoalEntry[];
   activeSpaceId: ID | null;
   guestNoticeDismissed: boolean;
+  /** "Did you know?" tips this person has already seen on this device. */
+  tipsSeen: string[];
 }
 
 /** Outcome of a write. `error` is safe to show to the user. */
@@ -100,14 +102,36 @@ const INITIAL: AppState = {
   goalEntries: [],
   activeSpaceId: null,
   guestNoticeDismissed: false,
+  tipsSeen: [],
 };
 
 /** What a change in a view-only Space is told. */
 export const VIEW_ONLY = 'You can view this Space but not change it. Ask its owner to let you edit.';
 
+/** Money moved from an account in one Space to an account in another. */
+export interface MoveInput {
+  fromSpaceId: ID;
+  fromAccountId: ID;
+  toSpaceId: ID;
+  toAccountId: ID;
+  amount: number;
+  date: ISODate;
+  description: string;
+}
+
 const META_SESSION = 'sessionUserId';
 const META_GUEST_NOTICE = 'guestNoticeDismissed';
 const activeSpaceKey = (userId: ID) => `activeSpace:${userId}`;
+const tipsKey = (userId: ID) => `tipsSeen:${userId}`;
+
+function readTips(value: string | undefined): string[] {
+  try {
+    const list = JSON.parse(value ?? '[]');
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 const newId = () => crypto.randomUUID();
 const stamp = () => new Date().toISOString();
@@ -283,7 +307,8 @@ export class AppStore {
     this.otherSpaces = all.filter((s) => !mine(s));
     const saved = user ? this.meta.get(activeSpaceKey(user.id)) : undefined;
     const active = owned.find((s) => s.id === saved && s.status === 'active') ?? owned.find((s) => s.status === 'active');
-    this.set({ user, spaces: owned, roles: this.roles ?? {}, activeSpaceId: active?.id ?? null });
+    const tipsSeen = user ? readTips(this.meta.get(tipsKey(user.id))) : [];
+    this.set({ user, spaces: owned, roles: this.roles ?? {}, activeSpaceId: active?.id ?? null, tipsSeen });
   }
 
   private startSession(user: User) {
@@ -389,6 +414,15 @@ export class AppStore {
   dismissGuestNotice() {
     this.set({ guestNoticeDismissed: true });
     this.setMeta(META_GUEST_NOTICE, '1');
+  }
+
+  /** Marks a "Did you know?" tip as seen, so it is not shown again. */
+  seeTip(id: string) {
+    const user = this.state.user;
+    if (!user || this.state.tipsSeen.includes(id)) return;
+    const tipsSeen = [...this.state.tipsSeen, id];
+    this.set({ tipsSeen });
+    this.setMeta(tipsKey(user.id), JSON.stringify(tipsSeen));
   }
 
   // ── Demo data ────────────────────────────────────────────────────────────
@@ -530,9 +564,11 @@ export class AppStore {
   // ── Transactions ─────────────────────────────────────────────────────────
 
   /** Checks a draft against the engine rules and the Space it claims to belong to. */
-  private check(draft: TransactionDraft, editingId?: ID): string | null {
+  private check(draft: TransactionDraft, editingId?: ID, move = false): string | null {
     // Transactions must belong to a Space the current user owns.
     if (!this.state.spaces.some((sp) => sp.id === draft.spaceId)) return 'That Space no longer exists.';
+    // Both halves of a move between Spaces are only ever made together, by `moveBetweenSpaces`.
+    if (isSpaceMove(draft.type) !== move) return move ? 'That is not a move between Spaces.' : 'Use "Move between Spaces" to move money to another Space.';
     if (!this.canEdit(draft.spaceId)) return VIEW_ONLY;
     const { accounts, categories, transactions, obligations } = this.state;
     return checkTransaction(draft, { accounts, categories, transactions, obligations }, editingId);
@@ -621,6 +657,7 @@ export class AppStore {
     const current = this.state.transactions.find((t) => t.id === id);
     if (!current) return { ok: false, error: 'That transaction no longer exists.' };
     if (draft.spaceId !== current.spaceId) return { ok: false, error: 'A transaction cannot be moved to another Space.' };
+    if (isSpaceMove(current.type)) return { ok: false, error: 'Change a move between Spaces from its own form.' };
     // Links the form does not edit are carried over from the saved record.
     const merged: TransactionDraft = {
       ...draft,
@@ -642,7 +679,7 @@ export class AppStore {
   setTransactionNotes(id: ID, notes: string): Result {
     const current = this.state.transactions.find((t) => t.id === id);
     if (!current || !this.ownsSpace(current.spaceId)) return { ok: false, error: 'That transaction no longer exists.' };
-    if (!this.canEdit(current.spaceId)) return { ok: false, error: VIEW_ONLY };
+    if (!this.canCategorise(current.spaceId)) return { ok: false, error: VIEW_ONLY };
     const transaction: Transaction = { ...current, notes: notes.trim() || undefined, updatedAt: stamp() };
     this.set({ transactions: this.state.transactions.map((t) => (t.id === id ? transaction : t)) });
     this.save('transactions', transaction);
@@ -651,27 +688,127 @@ export class AppStore {
 
   /** Why a transaction cannot be deleted yet, or null when it can. */
   deleteBlocker(id: ID): string | null {
+    const current = this.state.transactions.find((t) => t.id === id);
+    if (current && isSpaceMove(current.type)) {
+      const other = this.state.spaces.find((s) => s.id === current.otherSpaceId);
+      if (other && !this.canEdit(other.id)) return `This move also changed ${other.name}, which you can only view. Ask its owner to remove it.`;
+    }
     if (this.state.transactions.some((t) => t.refundOfId === id)) return 'This expense has a refund recorded against it. Delete the refund first.';
     if (this.state.obligations.some((o) => o.sourceTransactionId === id)) return 'Someone owes you a share of this expense. Remove that record first.';
     return null;
   }
 
+  /** The other halves of moves between Spaces deleted recently, so undo puts both back. */
+  private removedPairs = new Map<ID, Transaction>();
+
   deleteTransaction(id: ID): Transaction | null {
     const current = this.state.transactions.find((t) => t.id === id);
     // Only records in the current user's Spaces can be removed.
     if (!current || !this.state.spaces.some((s) => s.id === current.spaceId)) return null;
-    if (this.deleteBlocker(id)) return null;
-    this.set({ transactions: this.state.transactions.filter((t) => t.id !== id) });
-    this.persist(this.storage.remove('transactions', id));
+    if (!this.canEdit(current.spaceId) || this.deleteBlocker(id)) return null;
+    // Both halves of a move between Spaces go together.
+    const pair = isSpaceMove(current.type) ? this.state.transactions.find((t) => t.id === current.pairId) : undefined;
+    const ids = pair ? [id, pair.id] : [id];
+    if (pair) this.removedPairs.set(id, pair);
+    this.set({ transactions: this.state.transactions.filter((t) => !ids.includes(t.id)) });
+    this.persist(this.storage.removeMany('transactions', ids));
     return current;
   }
 
-  /** Puts back a transaction that was just deleted (undo). */
+  /** Puts back a transaction that was just deleted (undo), with the other half of a move. */
   restoreTransaction(transaction: Transaction) {
     if (this.state.transactions.some((t) => t.id === transaction.id)) return;
     if (!this.state.spaces.some((s) => s.id === transaction.spaceId)) return;
-    this.set({ transactions: [...this.state.transactions, transaction] });
-    this.save('transactions', transaction);
+    const pair = this.removedPairs.get(transaction.id);
+    this.removedPairs.delete(transaction.id);
+    const back = pair && !this.state.transactions.some((t) => t.id === pair.id) ? [transaction, pair] : [transaction];
+    this.set({ transactions: [...this.state.transactions, ...back] });
+    this.persist(this.storage.putMany('transactions', back));
+  }
+
+  // ── Moving money between Spaces ──────────────────────────────────────────
+
+  /** Spaces money can move between alongside `spaceId`: active, in the same currency, and ones this person can change. */
+  moveTargets(spaceId: ID): Space[] {
+    const from = this.state.spaces.find((s) => s.id === spaceId);
+    if (!from) return [];
+    return this.state.spaces.filter((s) => s.id !== spaceId && s.status === 'active' && s.currency === from.currency && this.canEdit(s.id));
+  }
+
+  /** The two halves of the move `id` belongs to (either half), or null when it is not a move or its other half is not here. */
+  movePair(id: ID): { out: Transaction; in: Transaction } | null {
+    const t = this.state.transactions.find((x) => x.id === id);
+    if (!t || !isSpaceMove(t.type)) return null;
+    const pair = this.state.transactions.find((x) => x.id === t.pairId);
+    if (!isPairOf(t, pair)) return null;
+    return t.type === 'move_out' ? { out: t, in: pair! } : { out: pair!, in: t };
+  }
+
+  private checkMove(input: MoveInput): string | null {
+    const from = this.state.spaces.find((s) => s.id === input.fromSpaceId);
+    const to = this.state.spaces.find((s) => s.id === input.toSpaceId);
+    if (!from || !to) return 'That Space no longer exists.';
+    if (from.id === to.id) return 'Choose two different Spaces.';
+    if (!this.canEdit(from.id) || !this.canEdit(to.id)) return 'Moving money needs the right to change both Spaces.';
+    if (from.status !== 'active' || to.status !== 'active') return 'Money can only move between active Spaces.';
+    if (from.currency !== to.currency) return `${from.name} and ${to.name} use different currencies, so money cannot move between them here.`;
+    return null;
+  }
+
+  /**
+   * Moves money from an account in one Space to an account in another: two
+   * entries that point at each other, money out of the first Space and into
+   * the second. Neither is spending or income, so profit, budgets and income
+   * stay as they were; only the balances change.
+   */
+  moveBetweenSpaces(input: MoveInput, requestId?: ID): Result<{ transaction: Transaction }> {
+    const repeat = this.repeated(requestId);
+    if (repeat) return { ok: true, transaction: repeat };
+    const error = this.checkMove(input);
+    if (error) return { ok: false, error };
+    const [out, into] = this.moveHalves(input, requestId ?? newId(), newId());
+    const invalid = this.check(out, undefined, true) ?? this.check(into, undefined, true);
+    if (invalid) return { ok: false, error: invalid };
+    const now = stamp();
+    const currency = this.state.spaces.find((s) => s.id === input.fromSpaceId)!.currency;
+    const outT: Transaction = { ...normalize(out), id: into.pairId!, currency, createdAt: now, updatedAt: now, status: 'confirmed' };
+    const inT: Transaction = { ...normalize(into), id: out.pairId!, currency, createdAt: now, updatedAt: now, status: 'confirmed' };
+    this.set({ transactions: [...this.state.transactions, outT, inT] });
+    // Saved together, so they reach the server in one change.
+    this.persist(this.storage.putMany('transactions', [outT, inT]));
+    return { ok: true, transaction: outT };
+  }
+
+  /** Changes a move (either half's id). Moving it to different Spaces replaces both halves, since records never change Space. */
+  updateMove(id: ID, input: MoveInput): Result {
+    const pair = this.movePair(id);
+    if (!pair) return { ok: false, error: 'That move no longer exists.' };
+    for (const sp of [pair.out.spaceId, pair.in.spaceId]) if (!this.canEdit(sp)) return { ok: false, error: 'Changing this move needs the right to change both Spaces.' };
+    const error = this.checkMove(input);
+    if (error) return { ok: false, error };
+    const sameSpaces = input.fromSpaceId === pair.out.spaceId && input.toSpaceId === pair.in.spaceId;
+    const [out, into] = sameSpaces ? this.moveHalves(input, pair.out.id, pair.in.id) : this.moveHalves(input, newId(), newId());
+    const invalid = this.check(out, undefined, true) ?? this.check(into, undefined, true);
+    if (invalid) return { ok: false, error: invalid };
+    const now = stamp();
+    const currency = this.state.spaces.find((s) => s.id === input.fromSpaceId)!.currency;
+    const keep = (t: Transaction) => ({ createdAt: sameSpaces ? t.createdAt : now, notes: t.notes });
+    const outT: Transaction = { ...normalize(out), id: into.pairId!, currency, ...keep(pair.out), updatedAt: now, status: 'confirmed' };
+    const inT: Transaction = { ...normalize(into), id: out.pairId!, currency, ...keep(pair.in), updatedAt: now, status: 'confirmed' };
+    const gone = sameSpaces ? [] : [pair.out.id, pair.in.id];
+    const replaced = new Set([pair.out.id, pair.in.id]);
+    this.set({ transactions: [...this.state.transactions.filter((t) => !replaced.has(t.id)), outT, inT] });
+    this.persist(Promise.all([this.storage.putMany('transactions', [outT, inT]), gone.length ? this.storage.removeMany('transactions', gone) : Promise.resolve()]).then(() => {}));
+    return { ok: true };
+  }
+
+  /** The two drafts of a move; each points at the other's id through `pairId`. */
+  private moveHalves(input: MoveInput, outId: ID, inId: ID): [TransactionDraft, TransactionDraft] {
+    const shared = { amount: input.amount, date: input.date, description: input.description.trim() };
+    return [
+      { ...shared, spaceId: input.fromSpaceId, type: 'move_out', accountId: input.fromAccountId, otherSpaceId: input.toSpaceId, pairId: inId },
+      { ...shared, spaceId: input.toSpaceId, type: 'move_in', accountId: input.toAccountId, otherSpaceId: input.fromSpaceId, pairId: outId },
+    ];
   }
 
   // ── Accounts ─────────────────────────────────────────────────────────────
@@ -685,9 +822,34 @@ export class AppStore {
     return (spaceId && this.state.roles[spaceId]) || 'owner';
   }
 
-  /** False in a Space the user may only view. */
+  /** False in a Space the user may only view, or reviews as its accountant. */
   canEdit(spaceId: ID | null | undefined): boolean {
+    const role = this.roleIn(spaceId);
+    return role !== 'viewer' && role !== 'accountant';
+  }
+
+  /** Whether the user may change the category and note of transactions: everyone but a viewer. */
+  canCategorise(spaceId: ID | null | undefined): boolean {
     return this.roleIn(spaceId) !== 'viewer';
+  }
+
+  /**
+   * Files an expense or income under another category, changing nothing
+   * else. This is what an accountant reviewing a Space does (brief §29).
+   */
+  recategorise(id: ID, categoryId: ID | undefined, subcategoryId?: ID): Result {
+    const current = this.state.transactions.find((t) => t.id === id);
+    if (!current || !this.ownsSpace(current.spaceId)) return { ok: false, error: 'That transaction no longer exists.' };
+    if (!this.canCategorise(current.spaceId)) return { ok: false, error: VIEW_ONLY };
+    if (current.type !== 'expense' && current.type !== 'income') return { ok: false, error: 'Only expenses and income have a category.' };
+    const category = categoryId ? this.state.categories.find((c) => c.id === categoryId && c.spaceId === current.spaceId) : undefined;
+    if (categoryId && !category) return { ok: false, error: 'Choose a category from this Space.' };
+    if (category && category.kind !== current.type) return { ok: false, error: current.type === 'income' ? 'Choose an income category.' : 'Choose a spending category.' };
+    const sub = category?.subcategories.some((s) => s.id === subcategoryId) ? subcategoryId : undefined;
+    const transaction: Transaction = { ...current, categoryId: category?.id, subcategoryId: sub, updatedAt: stamp() };
+    this.set({ transactions: this.state.transactions.map((t) => (t.id === id ? transaction : t)) });
+    this.save('transactions', transaction);
+    return { ok: true };
   }
 
   private accountNameError(spaceId: ID, name: string, exceptId?: ID): string | null {
@@ -788,6 +950,7 @@ export class AppStore {
       color: draft.color,
       subcategories: this.buildSubcategories(draft),
       ...(draft.kind === 'expense' && draft.costType ? { costType: draft.costType } : {}),
+      ...(draft.notes?.trim() ? { notes: draft.notes.trim().slice(0, 400) } : {}),
     };
     this.set({ categories: [...this.state.categories, category] });
     this.save('categories', category);
@@ -809,6 +972,7 @@ export class AppStore {
       color: draft.color,
       subcategories: this.buildSubcategories(fixed),
       costType: current.kind === 'expense' ? (draft.costType ?? current.costType) : undefined,
+      notes: draft.notes === undefined ? current.notes : draft.notes.trim().slice(0, 400) || undefined,
     };
     // Transactions that used a removed subcategory fall back to the category alone.
     const keptSubs = new Set(category.subcategories.map((sub) => sub.id));
@@ -833,6 +997,13 @@ export class AppStore {
       const byId = new Map(recurring.map((r) => [r.id, r]));
       this.set({ recurring: this.state.recurring.map((r) => byId.get(r.id) ?? r) });
       this.persist(this.storage.putMany('recurring', recurring));
+    }
+    // A goal linked to it simply stops being linked.
+    const goals = this.state.goals.filter((g) => g.categoryId === id).map((g) => ({ ...g, categoryId: undefined }));
+    if (goals.length > 0) {
+      const byId = new Map(goals.map((g) => [g.id, g]));
+      this.set({ goals: this.state.goals.map((g) => byId.get(g.id) ?? g) });
+      this.persist(this.storage.putMany('goals', goals));
     }
     // A budget for a category that no longer exists would silently count nothing.
     const budgets = this.state.budgets.filter((b) => b.categoryId === id).map((b) => b.id);
@@ -1215,8 +1386,9 @@ export class AppStore {
 
   // ── Goals ────────────────────────────────────────────────────────────────
 
-  private goalError(draft: GoalDraft): string | null {
+  private goalError(draft: GoalDraft, spaceId: ID): string | null {
     if (!draft.name.trim()) return 'Give this goal a name.';
+    if (draft.categoryId && !this.state.categories.some((c) => c.id === draft.categoryId && c.spaceId === spaceId)) return 'Choose a category from this Space.';
     if (!isMinorAmount(draft.targetAmount) || draft.targetAmount <= 0) return 'Enter a target greater than zero.';
     return null;
   }
@@ -1225,7 +1397,7 @@ export class AppStore {
   addGoal(spaceId: ID, draft: GoalDraft, alreadySaved = 0): Result<{ goal: Goal }> {
     if (!this.ownsSpace(spaceId)) return { ok: false, error: 'That Space no longer exists.' };
     if (!this.canEdit(spaceId)) return { ok: false, error: VIEW_ONLY };
-    const error = this.goalError(draft);
+    const error = this.goalError(draft, spaceId);
     if (error) return { ok: false, error };
     if (!isMinorAmount(alreadySaved) || alreadySaved < 0) return { ok: false, error: 'The amount already saved cannot be negative.' };
     const goal: Goal = {
@@ -1236,6 +1408,7 @@ export class AppStore {
       targetDate: draft.targetDate || undefined,
       description: draft.description.trim(),
       icon: draft.icon,
+      categoryId: draft.categoryId || undefined,
       createdAt: stamp(),
     };
     this.set({ goals: [...this.state.goals, goal] });
@@ -1248,7 +1421,7 @@ export class AppStore {
     const current = this.state.goals.find((item) => item.id === id);
     if (!current || !this.ownsSpace(current.spaceId)) return { ok: false, error: 'That goal no longer exists.' };
     if (!this.canEdit(current.spaceId)) return { ok: false, error: VIEW_ONLY };
-    const error = this.goalError(draft);
+    const error = this.goalError(draft, current.spaceId);
     if (error) return { ok: false, error };
     const goal: Goal = {
       ...current,
@@ -1257,6 +1430,7 @@ export class AppStore {
       targetDate: draft.targetDate || undefined,
       description: draft.description.trim(),
       icon: draft.icon,
+      categoryId: draft.categoryId || undefined,
     };
     this.set({ goals: this.state.goals.map((item) => (item.id === id ? goal : item)) });
     this.save('goals', goal);
@@ -1492,7 +1666,8 @@ function addDaysISO(iso: ISODate, days: number): ISODate {
 /** Strips every field a transaction of this type must not carry. */
 function normalize(draft: TransactionDraft): TransactionDraft {
   const isTransfer = draft.type === 'transfer';
-  const categorised = !isTransfer && !isPrincipal(draft.type);
+  const moved = isSpaceMove(draft.type);
+  const categorised = !isTransfer && !isPrincipal(draft.type) && !moved;
   return {
     ...draft,
     description: draft.description.trim(),
@@ -1501,8 +1676,10 @@ function normalize(draft: TransactionDraft): TransactionDraft {
     subcategoryId: categorised && draft.categoryId ? draft.subcategoryId || undefined : undefined,
     toAccountId: isTransfer ? draft.toAccountId : undefined,
     refundOfId: draft.type === 'refund' ? draft.refundOfId || undefined : undefined,
-    obligationId: isTransfer ? undefined : draft.obligationId || undefined,
-    personId: isTransfer ? undefined : draft.personId || undefined,
+    obligationId: isTransfer || moved ? undefined : draft.obligationId || undefined,
+    personId: isTransfer || moved ? undefined : draft.personId || undefined,
+    otherSpaceId: moved ? draft.otherSpaceId : undefined,
+    pairId: moved ? draft.pairId : undefined,
     recurringId: draft.type === 'expense' || draft.type === 'income' ? draft.recurringId : undefined,
   };
 }

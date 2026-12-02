@@ -1,0 +1,129 @@
+/**
+ * The last items from the brief, in a real browser: one-tap repeats (§7),
+ * category notes and goals linked to a category (§16), plans (§35 to §37)
+ * and an accountant who reviews a business Space (§29).
+ */
+import { type Browser, expect, test } from '@playwright/test';
+import { ACCOUNT_URL, enterAsGuest, expectAccessible, INVITE_CODE, LOCAL_URL, signUp } from './helpers';
+
+test('"Office lunch — Rs. 650?" saves it again for today in one tap, with undo', async ({ page }) => {
+  await enterAsGuest(page);
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  const chip = page.getByRole('button', { name: 'Save Office lunch, Rs. 650, for today' });
+  await expect(chip).toHaveText('Office lunch — Rs. 650?');
+  await chip.click();
+  await expect(page.getByText('Office lunch, Rs. 650, saved for today')).toBeVisible();
+  const day = await page.evaluate(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  await page.goto(`${LOCAL_URL}/transactions?period=custom&from=${day}&to=${day}`);
+  await expect(page.getByRole('button', { name: /Office lunch/ })).toHaveCount(1);
+  // Recorded today, so it is not suggested again today.
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: /^Save Office lunch/ })).toHaveCount(0);
+});
+
+test('a category note shows when it is chosen, and a goal shows its linked category', async ({ page }) => {
+  await enterAsGuest(page);
+  await page.goto(`${LOCAL_URL}/more/categories`);
+  await page.getByRole('button', { name: 'Edit Travel' }).click();
+  await page.getByLabel('Note').fill('Trips away from home, not daily transport');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  await page.getByRole('button', { name: /^Expense/ }).click();
+  const form = page.getByRole('dialog');
+  await form.getByRole('button', { name: 'Travel' }).click();
+  await expect(form.getByText('Trips away from home, not daily transport')).toBeVisible();
+  await form.getByLabel('Amount', { exact: true }).fill('3000');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form).toBeHidden();
+
+  await page.goto(`${LOCAL_URL}/money/goals`);
+  await page.getByRole('button', { name: 'New goal' }).first().click();
+  await page.getByLabel('What are you saving for?').fill('Hunza trip');
+  await page
+    .getByLabel(/^Target/)
+    .first()
+    .fill('80000');
+  await page.getByLabel('Linked category').selectOption({ label: 'Travel' });
+  await page.getByRole('button', { name: 'Create goal' }).click();
+  await page
+    .getByRole('button', { name: /Hunza trip/ })
+    .first()
+    .click();
+  const sheet = page.getByRole('dialog', { name: 'Hunza trip' });
+  await expect(sheet.getByRole('link', { name: /Spent on Travel since this goal began/ })).toContainText('Rs. 3,000');
+});
+
+test('the Plans page says what each plan adds, and that everything is included here', async ({ page }) => {
+  await enterAsGuest(page);
+  await page.goto(`${LOCAL_URL}/more/plans`);
+  await expect(page.getByRole('heading', { name: 'Plans', level: 1 })).toBeVisible();
+  await expect(page.getByText('Everything is included here.')).toBeVisible();
+  for (const name of ['Finken Free', 'Finken Plus', 'Finken Business']) await expect(page.getByRole('heading', { name })).toBeVisible();
+  await expect(page.getByText('Download all of your data, at any time')).toBeVisible();
+  await expectAccessible(page, 'Plans');
+});
+
+async function newPerson(browser: Browser, email: string, name: string, spaceType: RegExp) {
+  const context = await browser.newContext({ timezoneId: 'Asia/Karachi', locale: 'en-GB' });
+  const page = await context.newPage();
+  await page.goto(ACCOUNT_URL);
+  await signUp(page, email, name);
+  await page.getByLabel('Invite code').fill(INVITE_CODE);
+  await page.getByRole('button', { name: 'Join the beta' }).click();
+  await page.getByRole('radio', { name: spaceType }).click();
+  await page.getByRole('button', { name: 'Start using Finken' }).click();
+  await page.getByRole('button', { name: 'No thanks' }).click();
+  return { context, page };
+}
+
+test('an accountant reviews a business Space and fixes a category, and adds nothing', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const owner = await newPerson(browser, 'nadia@example.com', 'Nadia', /Business/);
+  await owner.page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  await owner.page.getByRole('button', { name: /^Sale or income/ }).click();
+  await owner.page.getByLabel('Amount', { exact: true }).fill('12000');
+  await owner.page.getByLabel('Description').fill('Logo design');
+  await owner.page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  await owner.page.goto(`${ACCOUNT_URL}/more/spaces`);
+  await owner.page.getByRole('button', { name: /^Share / }).click();
+  const people = owner.page.getByRole('dialog', { name: /^People in / });
+  await people.getByLabel('They will be able to').selectOption('accountant');
+  await expect(people.getByText('Cannot add, delete or change amounts.', { exact: false })).toBeVisible();
+  await people.getByRole('button', { name: 'Make an invite' }).click();
+  const code = (await people.locator('p.font-mono').textContent())?.trim() ?? '';
+
+  const accountant = await newPerson(browser, 'kamran@example.com', 'Kamran', /Personal/);
+  await accountant.page.goto(`${ACCOUNT_URL}/more/spaces?join=${code}`);
+  await accountant.page.getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(accountant.page.getByText(/^You joined .*: you can review it as its accountant$/)).toBeVisible();
+
+  await accountant.page.goto(`${ACCOUNT_URL}/transactions`);
+  await expect(accountant.page.getByText(/^You are the accountant for /)).toBeVisible();
+  await expect(accountant.page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
+  await accountant.page.getByRole('button', { name: /Logo design/ }).click();
+  const detail = accountant.page.getByRole('dialog', { name: 'Transaction' });
+  await expect(detail.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+  await expect(detail.getByRole('button', { name: 'Delete transaction' })).toHaveCount(0);
+  await detail.getByLabel('Category').selectOption({ label: 'Services' });
+  await expect(accountant.page.getByText('Category changed')).toBeVisible();
+  await expectAccessible(accountant.page, 'Accountant review');
+
+  // The owner sees the change once it has synced.
+  await expect
+    .poll(
+      async () => {
+        await owner.page.goto(`${ACCOUNT_URL}/transactions`);
+        return owner.page.getByRole('button', { name: /Logo design/ }).innerText();
+      },
+      { timeout: 30_000 },
+    )
+    .toContain('Services');
+
+  await owner.context.close();
+  await accountant.context.close();
+});

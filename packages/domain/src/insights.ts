@@ -269,7 +269,7 @@ export function buildInsights({
         ...(biggestIn.nextDue ? [{ label: lateIn ? 'Was due' : 'Due', value: formatDay(biggestIn.nextDue) }] : []),
       ],
       tone: lateIn ? 'attention' : 'neutral',
-      action: { label: `Open ${inName}`, to: `/money/people/${biggestIn.obligation.personId}` },
+      action: { label: `Remind ${inName}`, to: `/money/people/${biggestIn.obligation.personId}?remind=1` },
     });
   }
   const lateOut = owed.open.filter((p) => p.overdue && !owedToYouKind(p.obligation.kind)).sort((a, b) => b.outstanding - a.outstanding)[0];

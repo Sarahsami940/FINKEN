@@ -1,8 +1,9 @@
 import { parseCapture } from '@finken/domain/capture';
-import { formatDay, formatFullDate } from '@finken/domain/dates';
+import { formatDay, formatFullDate, today } from '@finken/domain/dates';
 import { formatMoney } from '@finken/domain/format';
-import { isPrincipal, obligationPosition, refundedAmount, sharedAmount, transactionLabel } from '@finken/domain/money';
+import { isPrincipal, isSpaceMove, obligationPosition, refundedAmount, sharedAmount, transactionLabel } from '@finken/domain/money';
 import { frequencyLabel } from '@finken/domain/planning';
+import { type RepeatSuggestion, repeatSuggestions } from '@finken/domain/repeats';
 import type { ID, Transaction, TransactionType } from '@finken/domain/types';
 import {
   ArrowDownLeft,
@@ -14,6 +15,7 @@ import {
   FileOutput,
   HandCoins,
   Handshake,
+  Layers,
   type LucideIcon,
   Pencil,
   RotateCcw,
@@ -29,9 +31,10 @@ import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
 import { ConfirmDialog, Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
+import { MoveForm } from './MoveForm';
 import { LoanForm, ReceivePayForm } from './OwedForms';
 import { ObligationEditor, SplitForm } from './OwedSheets';
-import { TransactionAmount, TransactionIcon, transactionMeta, transactionTitle } from './parts';
+import { moveLabel, otherSpaceName, TransactionAmount, TransactionIcon, transactionMeta, transactionTitle } from './parts';
 import { type FormRequest, TransactionForm } from './TransactionForm';
 
 interface AddFlow {
@@ -59,12 +62,13 @@ interface Action {
   owed?: OwedForm;
 }
 
-type OwedForm = 'receive-pay' | 'loan' | 'customer' | 'supplier' | 'invoice' | 'bill';
+type OwedForm = 'receive-pay' | 'loan' | 'customer' | 'supplier' | 'invoice' | 'bill' | 'move';
 
 const ACTIONS: Action[] = [
   { key: 'expense', label: 'Expense', hint: 'Money you spent', icon: ArrowUpRight, tone: 'bg-negative-soft text-negative', type: 'expense' },
   { key: 'income', label: 'Income', hint: 'Money you received', icon: ArrowDownLeft, tone: 'bg-positive-soft text-positive', type: 'income' },
   { key: 'transfer', label: 'Transfer', hint: 'Move money between accounts', icon: ArrowLeftRight, tone: 'bg-accent-soft text-accent-strong', type: 'transfer' },
+  { key: 'move', label: 'Move between Spaces', hint: 'Money to or from another of your Spaces', icon: Layers, tone: 'bg-accent-soft text-accent-strong', owed: 'move' },
   { key: 'receive-pay', label: 'Receive / Pay', hint: 'Money from or to a person', icon: Handshake, tone: 'bg-warning-soft text-warning', owed: 'receive-pay' },
   { key: 'loan', label: 'Loan', hint: 'Money borrowed or lent', icon: HandCoins, tone: 'bg-sunken text-ink-2', owed: 'loan' },
 ];
@@ -85,6 +89,7 @@ const BUSINESS_ACTIONS: Action[] = [
   { key: 'invoice', label: 'Unpaid invoice', hint: 'A customer owes you; nothing is received yet', icon: FileInput, tone: 'bg-accent-soft text-accent-strong', owed: 'invoice' },
   { key: 'bill', label: 'Unpaid supplier bill', hint: 'You owe a supplier; nothing is paid yet', icon: FileOutput, tone: 'bg-sunken text-ink-2', owed: 'bill' },
   { key: 'transfer', label: 'Transfer', hint: 'Move money between accounts', icon: ArrowLeftRight, tone: 'bg-accent-soft text-accent-strong', type: 'transfer' },
+  { key: 'move', label: 'Pay yourself', hint: 'Move money to your Personal or another Space', icon: Layers, tone: 'bg-accent-soft text-accent-strong', owed: 'move' },
   { key: 'loan', label: 'Loan', hint: 'Money borrowed or lent', icon: HandCoins, tone: 'bg-sunken text-ink-2', owed: 'loan' },
 ];
 
@@ -121,6 +126,54 @@ function CaptureBox({ onCapture }: { onCapture: (text: string) => void }) {
   );
 }
 
+/** "Lunch — Rs. 500?": things recorded again and again, saved for today in one tap (brief §7). */
+function Repeats({ onDone }: { onDone: () => void }) {
+  const { transactions, accounts, activeSpaceId, spaces } = useAppState();
+  const toast = useToast();
+  const currency = spaces.find((s) => s.id === activeSpaceId)?.currency ?? 'PKR';
+  const usable = new Set(accounts.filter((a) => a.spaceId === activeSpaceId && !a.archived).map((a) => a.id));
+  const list = useMemo(() => repeatSuggestions(transactions.filter((t) => t.spaceId === activeSpaceId)), [transactions, activeSpaceId]).filter((r) => usable.has(r.accountId));
+  if (!activeSpaceId || list.length === 0) return null;
+
+  function record(r: RepeatSuggestion) {
+    const result = store.addTransaction({
+      spaceId: activeSpaceId!,
+      type: r.type,
+      amount: r.amount,
+      date: today(),
+      description: r.description,
+      accountId: r.accountId,
+      categoryId: r.categoryId,
+      subcategoryId: r.subcategoryId,
+    });
+    onDone();
+    if (!result.ok) return toast(result.error, { tone: 'error' });
+    const saved = result.transaction;
+    toast(`${r.description}, ${formatMoney(r.amount, currency)}, saved for today`, {
+      action: { label: 'Undo', onClick: () => store.deleteTransaction(saved.id) },
+    });
+  }
+
+  return (
+    <div className="mb-3">
+      <p className="mb-1.5 text-[13px] font-semibold text-ink-2">Again today?</p>
+      <div className="flex flex-wrap gap-2">
+        {list.map((r) => (
+          <button
+            key={r.key}
+            type="button"
+            onClick={() => record(r)}
+            aria-label={`Save ${r.description}, ${formatMoney(r.amount, currency)}, for today`}
+            className="h-9 max-w-full truncate rounded-full border border-line bg-surface px-3.5 text-sm font-semibold text-ink transition-colors hover:border-line-strong hover:bg-canvas"
+          >
+            {r.description} — <span className="money">{formatMoney(r.amount, currency)}</span>?
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Owns the global Add menu, the transaction form and the transaction detail sheet. */
 export function AddFlowProvider({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -130,8 +183,12 @@ export function AddFlowProvider({ children }: { children: ReactNode }) {
   const [formKey, setFormKey] = useState(0);
   const { spaces, activeSpaceId, roles } = useAppState();
   const isBusiness = spaces.find((sp) => sp.id === activeSpaceId)?.type === 'business';
-  const actions = isBusiness ? BUSINESS_ACTIONS : ACTIONS;
-  const canAdd = roles[activeSpaceId ?? ''] !== 'viewer';
+  // Moving between Spaces is offered only when there is somewhere to move to.
+  const canMove = activeSpaceId ? store.moveTargets(activeSpaceId).length > 0 : false;
+  const actions = (isBusiness ? BUSINESS_ACTIONS : ACTIONS).filter((a) => a.owed !== 'move' || canMove);
+  const [moveEdit, setMoveEdit] = useState<Transaction | null>(null);
+  // Roles are read so a change of role shows straight away.
+  const canAdd = roles && store.canEdit(activeSpaceId);
   const toast = useToast();
 
   /** Reads a typed sentence against the active Space and opens the confirmation form. */
@@ -164,6 +221,7 @@ export function AddFlowProvider({ children }: { children: ReactNode }) {
       {children}
 
       <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title="Add" description="What would you like to record?" size="sm">
+        <Repeats onDone={() => setMenuOpen(false)} />
         <CaptureBox onCapture={capture} />
         <ul className="-mx-2 space-y-1 border-t border-line pb-1 pt-2">
           {actions.map((action) => {
@@ -200,6 +258,15 @@ export function AddFlowProvider({ children }: { children: ReactNode }) {
       {owedForm === 'supplier' && <ReceivePayForm direction="paid" onClose={() => setOwedForm(null)} />}
       {owedForm === 'invoice' && <ObligationEditor kind="receivable" onClose={() => setOwedForm(null)} />}
       {owedForm === 'bill' && <ObligationEditor kind="payable" onClose={() => setOwedForm(null)} />}
+      {(owedForm === 'move' || moveEdit) && (
+        <MoveForm
+          edit={moveEdit ?? undefined}
+          onClose={() => {
+            setOwedForm(null);
+            setMoveEdit(null);
+          }}
+        />
+      )}
 
       <TransactionDetail
         key={detailId ?? 'none'}
@@ -207,7 +274,8 @@ export function AddFlowProvider({ children }: { children: ReactNode }) {
         onClose={() => setDetailId(null)}
         onEdit={(t) => {
           setDetailId(null);
-          setForm({ type: t.type, edit: t });
+          if (isSpaceMove(t.type)) setMoveEdit(t);
+          else setForm({ type: t.type, edit: t });
         }}
         onDuplicate={(t) => {
           setDetailId(null);
@@ -250,18 +318,37 @@ function TransactionDetail({ id, onClose, onEdit, onDuplicate, onRefund, onOpen 
   const original = state.transactions.find((t) => t.id === transaction.refundOfId);
   const refunds = state.transactions.filter((t) => t.type === 'refund' && t.refundOfId === transaction.id);
   const refunded = refundedAmount(transaction.id, state.transactions);
-  const fixedType = transaction.type === 'refund' || isPrincipal(transaction.type);
+  const fixedType = transaction.type === 'refund' || isPrincipal(transaction.type) || isSpaceMove(transaction.type);
+  const moved = isSpaceMove(transaction.type);
   const blocker = store.deleteBlocker(transaction.id);
   const money = (n: number) => formatMoney(n, transaction.currency);
   const shares = state.obligations.filter((o) => o.sourceTransactionId === transaction.id && o.status !== 'cancelled');
   const shared = sharedAmount(transaction.id, state.obligations);
+  const canEdit = store.canEdit(transaction.spaceId);
+  // An accountant files transactions under the right category, and changes nothing else.
+  const reviewing = !canEdit && store.canCategorise(transaction.spaceId) && (transaction.type === 'expense' || transaction.type === 'income');
+  const choices = state.categories.filter((c) => c.spaceId === transaction.spaceId && c.kind === transaction.type);
+
+  function recategorise(value: string) {
+    const [categoryId, subcategoryId] = value.split('|');
+    const result = store.recategorise(transaction!.id, categoryId || undefined, subcategoryId || undefined);
+    toast(result.ok ? 'Category changed' : result.error, result.ok ? undefined : { tone: 'error' });
+  }
 
   const rows: [string, string][] = [
-    ['Type', transactionLabel(transaction, accounts, obligation)],
+    ['Type', moved ? moveLabel(transaction) : transactionLabel(transaction, accounts, obligation)],
     ['Date', formatFullDate(transaction.date)],
-    [transaction.type === 'transfer' ? 'Accounts' : 'Details', transactionMeta(transaction, category, accounts)],
+    moved
+      ? [transaction.type === 'move_out' ? 'Paid from' : 'Received in', accounts.find((a) => a.id === transaction.accountId)?.name ?? 'Unknown account']
+      : [transaction.type === 'transfer' ? 'Accounts' : 'Details', transactionMeta(transaction, category, accounts)],
     ['Space', space?.name ?? '—'],
   ];
+  if (moved) {
+    const pair = state.transactions.find((t) => t.id === transaction.pairId);
+    const pairAccount = state.accounts.find((a) => a.id === pair?.accountId)?.name;
+    if (pairAccount) rows.push([transaction.type === 'move_out' ? 'Arrived in' : 'Came from', `${otherSpaceName(transaction)} · ${pairAccount}`]);
+    rows.push(['Counted as', transaction.type === 'move_out' ? 'Not spending: it is still your money' : 'Not income: it came from your own Space']);
+  }
   if (person) rows.push([transaction.type === 'expense' || transaction.type === 'principal_out' ? 'Paid to' : 'From', person.name]);
   if (obligation) {
     const position = obligationPosition(obligation, state.transactions);
@@ -293,19 +380,21 @@ function TransactionDetail({ id, onClose, onEdit, onDuplicate, onRefund, onOpen 
         onClose={onClose}
         title="Transaction"
         footer={
-          <div className="flex gap-2">
-            <Button block variant="primary" icon={<Pencil className="size-4" />} onClick={() => onEdit(transaction)}>
-              Edit
-            </Button>
-            {!fixedType && (
-              <Button block icon={<Copy className="size-4" />} onClick={() => onDuplicate(transaction)}>
-                Duplicate
+          canEdit && (
+            <div className="flex gap-2">
+              <Button block variant="primary" icon={<Pencil className="size-4" />} onClick={() => onEdit(transaction)}>
+                Edit
               </Button>
-            )}
-            <Button aria-label="Delete transaction" title="Delete" className="px-3.5 text-negative" onClick={() => setConfirming(true)}>
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
+              {!fixedType && (
+                <Button block icon={<Copy className="size-4" />} onClick={() => onDuplicate(transaction)}>
+                  Duplicate
+                </Button>
+              )}
+              <Button aria-label="Delete transaction" title="Delete" className="px-3.5 text-negative" onClick={() => setConfirming(true)}>
+                <Trash2 className="size-4" />
+              </Button>
+            </div>
+          )
         }
       >
         <div className="flex flex-col items-center rounded-card bg-canvas px-4 py-6 text-center">
@@ -322,10 +411,36 @@ function TransactionDetail({ id, onClose, onEdit, onDuplicate, onRefund, onOpen 
           ))}
         </dl>
 
+        {reviewing && (
+          <div className="border-t border-line py-3 text-sm">
+            <label htmlFor="review-category" className="text-ink-3">
+              Category
+            </label>
+            <select
+              id="review-category"
+              value={`${transaction.categoryId ?? ''}|${transaction.subcategoryId ?? ''}`}
+              onChange={(e) => recategorise(e.target.value)}
+              className="mt-1.5 h-11 w-full rounded-control border border-line bg-surface px-3 text-[15px] text-ink focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent/15"
+            >
+              <option value="|">Uncategorised</option>
+              {choices.map((c) => [
+                <option key={c.id} value={`${c.id}|`}>
+                  {c.name}
+                </option>,
+                ...c.subcategories.map((sub) => (
+                  <option key={sub.id} value={`${c.id}|${sub.id}`}>
+                    {c.name} · {sub.name}
+                  </option>
+                )),
+              ])}
+            </select>
+          </div>
+        )}
+
         <div className="border-t border-line py-3 text-sm">
           <div className="flex items-center justify-between gap-4">
             <span className="text-ink-3">Notes</span>
-            {note === null && (
+            {note === null && store.canCategorise(transaction.spaceId) && (
               <button type="button" onClick={() => setNote(transaction.notes ?? '')} className="font-bold text-accent hover:text-accent-strong">
                 {transaction.notes ? 'Edit note' : 'Add a note'}
               </button>
@@ -400,7 +515,7 @@ function TransactionDetail({ id, onClose, onEdit, onDuplicate, onRefund, onOpen 
           </div>
         )}
 
-        {transaction.type === 'expense' && (refunded < transaction.amount || shared < transaction.amount) && (
+        {canEdit && transaction.type === 'expense' && (refunded < transaction.amount || shared < transaction.amount) && (
           <div className="mt-4 flex gap-2">
             {refunded < transaction.amount && (
               <Button block icon={<RotateCcw className="size-4" />} onClick={() => onRefund(transaction)}>

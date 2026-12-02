@@ -44,10 +44,11 @@ describe('profit and loss', () => {
     tx('refund', 5000, '2026-11-04', { categoryId: 'supplies' }),
     tx('expense', 20000, '2026-11-05', { categoryId: 'rent' }),
     tx('expense', 4000, '2026-11-06', { categoryId: 'ads' }),
-    // Loans and transfers are never revenue or cost.
+    // Loans, transfers and paying yourself into another Space are never revenue or cost.
     tx('principal_in', 500000, '2026-11-07'),
     tx('principal_out', 50000, '2026-11-08'),
     tx('transfer', 9000, '2026-11-09', { toAccountId: 'cash' }),
+    tx('move_out', 60000, '2026-11-10', { otherSpaceId: 'personal', pairId: 'p1' }),
     tx('income', 7000, '2026-10-30', { categoryId: 'sales' }),
   ];
 
@@ -91,6 +92,7 @@ describe('cash flow', () => {
     tx('transfer', 8000, '2026-11-06', { toAccountId: 'cash' }),
     tx('transfer', 3000, '2026-11-07', { toAccountId: 'old' }),
     tx('principal_out', 20000, '2026-11-08'),
+    tx('move_out', 12000, '2026-11-09', { otherSpaceId: 'personal', pairId: 'p2' }),
   ];
   const active = accounts.filter((a) => !a.archived);
 
@@ -106,6 +108,7 @@ describe('cash flow', () => {
       ['supplier-payments', 15000],
       ['loans-out', 20000],
       ['other-accounts', 3000],
+      ['other-spaces', 12000],
     ]);
     expect(c.closing).toBe(c.opening + c.received - c.paid);
     expect(c.closing).toBe(cashAt(active, list, NOV.to));

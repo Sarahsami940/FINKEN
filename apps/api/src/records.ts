@@ -9,15 +9,17 @@
  *      Space as it will be after the batch.
  * The database then checks its own constraints and links at commit.
  */
-import { checkTransaction, obligationPosition, openingType, sharedAmount } from '@finken/domain/money';
+
+import { checkTransaction, isPairOf, isSpaceMove, obligationPosition, openingType, sharedAmount } from '@finken/domain/money';
 import { goalSaved } from '@finken/domain/planning';
+import { planAllows, planMessage } from '@finken/domain/plans';
 import type { GoalEntry, Obligation, Transaction, TransactionDraft } from '@finken/domain/types';
 import { z } from 'zod';
 import type { AuthUser } from './auth';
 import { COLLECTION_NAMES, COLLECTIONS, type CollectionName, type CollectionSpec, type Field, selectList, toRecord } from './collections';
 import type { Db } from './db';
 
-export type Role = 'owner' | 'editor' | 'viewer';
+export type Role = 'owner' | 'editor' | 'accountant' | 'viewer';
 type Rec = Record<string, unknown> & { id: string };
 
 /** A problem with a batch. Its message is safe to show the user. */
@@ -98,6 +100,9 @@ export async function memberships(db: Db, userId: string): Promise<Map<string, R
 
 const canWrite = (role: Role | undefined) => role === 'owner' || role === 'editor';
 
+/** What an accountant may change, and only on transactions that already exist. */
+const ACCOUNTANT_FIELDS = new Set(['categoryId', 'subcategoryId', 'notes']);
+
 // ── Reads ──────────────────────────────────────────────────────────────────
 
 /** Every live record of one kind in the user's Spaces. */
@@ -166,6 +171,7 @@ export const LINKS: Partial<Record<CollectionName, [field: string, target: Colle
     ['recurringId', 'recurring'],
   ],
   budgets: [['categoryId', 'categories']],
+  goals: [['categoryId', 'categories']],
   goalEntries: [['goalId', 'goals']],
 };
 
@@ -265,6 +271,17 @@ export function checkMoneyRules(
     if (error) fail('transactions', t.id, error);
   }
 
+  // Money moved between Spaces: the two halves always agree, and go together.
+  // Only checked when the other Space is here: it may have been deleted, or (in
+  // the nightly check) be in a later page.
+  const liveSpaces = new Set(state.spaces.map((s) => s.id));
+  const byId = new Map(transactions.map((t) => [t.id, t]));
+  for (const t of transactions) {
+    if (!isSpaceMove(t.type) || !liveSpaces.has(t.otherSpaceId as string)) continue;
+    if (saved.has(t.id) && !isPairOf(t, byId.get(t.pairId as string))) fail('transactions', t.id, 'Both sides of a move between Spaces must match.');
+    if (t.pairId && deleted.transactions?.includes(t.pairId) && !byId.has(t.pairId)) fail('transactions', t.pairId, 'Both sides of a move between Spaces are removed together.');
+  }
+
   // Changing what is owed can never leave it below what has already moved.
   const touchedObligations = new Set([...(puts.obligations ?? []).map((o) => o.id), ...(puts.transactions ?? []).map((t) => t.obligationId as string).filter(Boolean)]);
   for (const o of obligations.filter((x) => touchedObligations.has(x.id))) {
@@ -305,7 +322,13 @@ export function checkMoneyRules(
  * the ids that were written. Saving a record that is already stored exactly
  * as sent changes nothing, and deleting one that is already deleted is a no-op.
  */
-export async function applyBatch(db: Db, user: AuthUser, input: BatchInput): Promise<{ written: number; deleted: number; superseded: Partial<Record<CollectionName, string[]>> }> {
+export async function applyBatch(
+  db: Db,
+  user: AuthUser,
+  input: BatchInput,
+  /** Apply each person's plan (PLANS=on). */
+  plansOn = false,
+): Promise<{ written: number; deleted: number; superseded: Partial<Record<CollectionName, string[]>> }> {
   const batch = Batch.parse(input);
   const puts: Partial<Record<CollectionName, Rec[]>> = {};
   for (const name of COLLECTION_NAMES) if (batch.puts[name]?.length) puts[name] = parseItems(name, batch.puts[name]!);
@@ -326,6 +349,18 @@ export async function applyBatch(db: Db, user: AuthUser, input: BatchInput): Pro
     const creating = new Set(spaceIds.filter((id) => !existingSpaces.has(id)));
     const writable = (spaceId: string) => creating.has(spaceId) || canWrite(roles.get(spaceId));
 
+    // New Spaces the person's plan does not include.
+    if (plansOn && creating.size) {
+      const fresh = (puts.spaces ?? []).filter((s) => creating.has(s.id));
+      const business = fresh.find((s) => s.type === 'business');
+      if (business && !planAllows(user.plan, 'business-space')) throw new BatchError(planMessage('business-space'), 403, { collection: 'spaces', id: business.id });
+      const [{ n }] = await tx.query<{ n: string }>(
+        "select count(*)::text as n from space_members m join spaces s on s.id = m.space_id where m.user_id = $1 and m.role = 'owner' and s.deleted_at is null",
+        [user.id],
+      );
+      if (Number(n) + creating.size > 1 && !planAllows(user.plan, 'more-spaces')) throw new BatchError(planMessage('more-spaces'), 403, { collection: 'spaces', id: fresh[0].id });
+    }
+
     // The same answer whether a Space is someone else's or does not exist, so nothing leaks.
     const denied = (collection: CollectionName, id: string): never => {
       throw new BatchError('That record could not be found, or you cannot change it.', 403, { collection, id });
@@ -334,12 +369,34 @@ export async function applyBatch(db: Db, user: AuthUser, input: BatchInput): Pro
     for (const s of puts.spaces ?? []) if (!creating.has(s.id) && !canWrite(roles.get(s.id))) denied('spaces', s.id);
     for (const [name, items] of Object.entries(puts) as [CollectionName, Rec[]][]) {
       if (name === 'spaces') continue;
-      for (const item of items) if (!writable(item.spaceId as string)) denied(name, item.id);
+      // An accountant recategorises: existing transactions only, and only their category, subcategory and note.
+      const reviewing = items.filter((i) => name === 'transactions' && !writable(i.spaceId as string) && roles.get(i.spaceId as string) === 'accountant');
+      if (reviewing.length) {
+        const spec = COLLECTIONS.transactions;
+        const stored = new Map(
+          (await tx.query(`select ${selectList(spec)} from transactions t where t.id = any($1) and t.deleted_at is null`, [reviewing.map((i) => i.id)])).map((r) => {
+            const rec = toRecord(spec, r);
+            return [rec.id as string, rec];
+          }),
+        );
+        for (const item of reviewing) {
+          const before = stored.get(item.id);
+          if (!before || before.spaceId !== item.spaceId) denied(name, item.id);
+          for (const f of spec.fields) {
+            if (ACCOUNTANT_FIELDS.has(f.key)) continue;
+            if (JSON.stringify(before![f.key] ?? null) !== JSON.stringify(item[f.key] ?? null)) {
+              throw new BatchError('As an accountant you can change only the category and note of a transaction.', 403, { collection: name, id: item.id });
+            }
+          }
+        }
+      }
+      const allowed = (spaceId: string) => writable(spaceId) || (name === 'transactions' && roles.get(spaceId) === 'accountant');
+      for (const item of items) if (!allowed(item.spaceId as string)) denied(name, item.id);
       // An id already in use must be in the same Space: records never move, and ids cannot be borrowed.
       const ids = items.map((i) => i.id);
       const taken = await tx.query<{ id: string; space_id: string }>(`select id, space_id from ${COLLECTIONS[name].table} where id = any($1)`, [ids]);
       const want = new Map(items.map((i) => [i.id, i.spaceId as string]));
-      for (const row of taken) if (row.space_id !== want.get(row.id) || !writable(row.space_id)) denied(name, row.id);
+      for (const row of taken) if (row.space_id !== want.get(row.id) || !allowed(row.space_id)) denied(name, row.id);
     }
     const deleteSpaces = new Set<string>();
     for (const [name, ids] of Object.entries(deletes) as [CollectionName, string[]][]) {
@@ -384,6 +441,28 @@ export async function applyBatch(db: Db, user: AuthUser, input: BatchInput): Pro
 
     const touched = new Set<string>([...spaceIds, ...deleteSpaces]);
     for (const items of Object.values(puts)) for (const i of items ?? []) if (i.spaceId) touched.add(i.spaceId as string);
+
+    // A move between Spaces changes both, so it needs the right to change both (unless the other is gone).
+    const moved = (puts.transactions ?? []).filter((t) => t.otherSpaceId).map((t) => ({ id: t.id, other: t.otherSpaceId as string, space: t.spaceId as string }));
+    if (deletes.transactions?.length) {
+      moved.push(
+        ...(await tx.query<{ id: string; other: string; space: string }>(
+          'select id, other_space_id as other, space_id as space from transactions where id = any($1) and other_space_id is not null',
+          [deletes.transactions],
+        )),
+      );
+    }
+    if (moved.length) {
+      const others = [...new Set(moved.map((m) => m.other))];
+      const live = new Set((await tx.query<{ id: string }>('select id from spaces where id = any($1) and deleted_at is null', [others])).map((r) => r.id));
+      const goingSpaces = new Set(deletes.spaces ?? []);
+      for (const m of moved) {
+        if (!live.has(m.other)) continue;
+        // Deleting a whole Space leaves the other halves standing, as a record of what happened.
+        if (!writable(m.other) && !goingSpaces.has(m.space)) denied('transactions', m.id);
+        if (writable(m.other)) touched.add(m.other);
+      }
+    }
     if (touched.size) checkMoneyRules(await loadSpaces(tx, [...touched]), puts, deletes);
     return { written, deleted, superseded };
   });

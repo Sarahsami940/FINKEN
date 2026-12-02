@@ -40,6 +40,8 @@ const Config = z
      * staging and production, open otherwise.
      */
     BETA_ACCESS: z.enum(['invite', 'open']).optional(),
+    /** on: each person's plan (Free, Plus, Business) decides a few features. off (the default, for the beta): everything is included. */
+    PLANS: z.enum(['on', 'off']).default('off'),
     /** Reminders sent to devices (Web Push). Make a pair with: npx web-push generate-vapid-keys */
     VAPID_PUBLIC_KEY: z.string().min(40).optional(),
     VAPID_PRIVATE_KEY: z.string().min(20).optional(),

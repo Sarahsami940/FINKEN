@@ -79,6 +79,7 @@ The app sends everything it saves in the same moment as one batch. The server:
    - transactions and money owed are in their Space's currency;
    - money owed never drops below what has been paid or handed over, and shares never add up to more than the expense;
    - no goal has more taken out than was put in;
+   - the two halves of a move between Spaces (`move_out` and `move_in`) point at each other and agree on amount, date and currency, and are saved and deleted together (one batch). Both Spaces must be ones the user can change, unless the other Space has been deleted; deleting a whole Space leaves the other halves standing;
    - nothing still in use points at a record being deleted.
    Failure: `422`, with the message the app would show, plus `collection` and `id`.
 5. **Commits.** The database then checks its own rules (below). If any of them fails, nothing in the batch is saved.

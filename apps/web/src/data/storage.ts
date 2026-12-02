@@ -37,7 +37,7 @@ export type StorageEvent =
   | { type: 'rejected'; message: string };
 
 /** What the signed-in person may do in a shared Space. */
-export type SpaceRole = 'owner' | 'editor' | 'viewer';
+export type SpaceRole = 'owner' | 'editor' | 'accountant' | 'viewer';
 
 export interface StorageAdapter {
   /** True when the adapter keeps change history and soft deletes itself, as the API does. */

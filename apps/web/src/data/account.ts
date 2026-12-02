@@ -27,6 +27,8 @@ export interface Profile {
   usage: 'yes' | 'no' | null;
   signIn?: 'password' | 'provider' | 'development';
   emailVerified?: boolean;
+  plan?: 'free' | 'plus' | 'business';
+  plansOn?: boolean;
 }
 
 /** A sign-in form's outcome: the message to show, and the field it is about. */
@@ -57,14 +59,14 @@ export interface SpaceMember {
   name: string;
   /** Only the owner sees other people's emails. */
   email: string | null;
-  role: 'owner' | 'editor' | 'viewer';
+  role: 'owner' | 'editor' | 'accountant' | 'viewer';
   since: string;
   you: boolean;
 }
 
 export interface SpaceInvite {
   id: number;
-  role: 'editor' | 'viewer';
+  role: 'editor' | 'accountant' | 'viewer';
   createdAt: string;
   expiresAt: string;
 }
@@ -348,8 +350,10 @@ export class Account {
     };
   };
 
-  private setProfile(me: Pick<Me, 'access' | 'usage' | 'signIn' | 'emailVerified'> | null) {
-    const next: Profile | null = me ? { access: me.access ?? 'member', usage: me.usage ?? null, signIn: me.signIn, emailVerified: me.emailVerified } : null;
+  private setProfile(me: Pick<Me, 'access' | 'usage' | 'signIn' | 'emailVerified' | 'plan' | 'plansOn'> | null) {
+    const next: Profile | null = me
+      ? { access: me.access ?? 'member', usage: me.usage ?? null, signIn: me.signIn, emailVerified: me.emailVerified, plan: me.plan, plansOn: me.plansOn }
+      : null;
     if (JSON.stringify(next) === JSON.stringify(this.profileValue)) return;
     this.profileValue = next;
     writeProfile(next);
@@ -393,7 +397,7 @@ export class Account {
   }
 
   /** A one-person invite. Its code is shown once. */
-  invite(spaceId: ID, role: 'editor' | 'viewer') {
+  invite(spaceId: ID, role: 'editor' | 'accountant' | 'viewer') {
     return this.share(() => this.api.request<SpaceInvite & { code: string }>('POST', `/v1/spaces/${encodeURIComponent(spaceId)}/invites`, { role }));
   }
 
@@ -401,7 +405,7 @@ export class Account {
     return this.share(() => this.api.request('DELETE', `/v1/spaces/${encodeURIComponent(spaceId)}/invites/${inviteId}`));
   }
 
-  changeRole(spaceId: ID, userId: ID, role: 'editor' | 'viewer') {
+  changeRole(spaceId: ID, userId: ID, role: 'editor' | 'accountant' | 'viewer') {
     return this.share(
       async () =>
         (await this.api.request<{ members: SpaceMember[] }>('PATCH', `/v1/spaces/${encodeURIComponent(spaceId)}/members/${encodeURIComponent(userId)}`, { role })).members,
@@ -419,7 +423,9 @@ export class Account {
   /** Joins a Space with an invite code; its records arrive with the next sync, started here. */
   joinSpace(code: string) {
     return this.share(async () => {
-      const joined = await this.api.request<{ spaceId: ID; name: string; role: 'owner' | 'editor' | 'viewer'; already: boolean }>('POST', '/v1/spaces/join', { code: code.trim() });
+      const joined = await this.api.request<{ spaceId: ID; name: string; role: 'owner' | 'editor' | 'accountant' | 'viewer'; already: boolean }>('POST', '/v1/spaces/join', {
+        code: code.trim(),
+      });
       await this.storage.sync();
       return joined;
     });

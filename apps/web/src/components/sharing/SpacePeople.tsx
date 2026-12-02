@@ -15,9 +15,10 @@ import { Badge } from '../ui/Misc';
 import { ConfirmDialog, Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
 
-export const ROLE_NAME: Record<SpaceMember['role'], string> = { owner: 'Owner', editor: 'Can edit', viewer: 'Can view' };
-export const ROLE_HELP: Record<'editor' | 'viewer', string> = {
-  editor: 'Adds and changes records, such as staff, a partner or an accountant.',
+export const ROLE_NAME: Record<SpaceMember['role'], string> = { owner: 'Owner', editor: 'Can edit', accountant: 'Accountant', viewer: 'Can view' };
+export const ROLE_HELP: Record<'editor' | 'accountant' | 'viewer', string> = {
+  editor: 'Adds and changes records, such as staff or a partner.',
+  accountant: 'Reviews every record and report, and fixes the category or note of a transaction. Cannot add, delete or change amounts.',
   viewer: 'Sees every record and report, and changes nothing.',
 };
 
@@ -53,7 +54,7 @@ export function SpacePeopleDialog({ space, onClose }: { space: Space; onClose: (
   const [members, setMembers] = useState<SpaceMember[] | null>(null);
   const [invites, setInvites] = useState<SpaceInvite[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [role, setRole] = useState<'editor' | 'viewer'>('editor');
+  const [role, setRole] = useState<'editor' | 'accountant' | 'viewer'>('editor');
   const [created, setCreated] = useState<(SpaceInvite & { code: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<SpaceMember | null>(null);
@@ -86,7 +87,7 @@ export function SpacePeopleDialog({ space, onClose }: { space: Space; onClose: (
     await load();
   }
 
-  async function change(member: SpaceMember, next: 'editor' | 'viewer') {
+  async function change(member: SpaceMember, next: 'editor' | 'accountant' | 'viewer') {
     if (!account) return;
     const done = await account.changeRole(space.id, member.userId, next);
     if (!done.ok) return toast(done.error, { tone: 'error' });
@@ -147,10 +148,11 @@ export function SpacePeopleDialog({ space, onClose }: { space: Space; onClose: (
                   <Select
                     aria-label={`What ${m.name || 'they'} can do`}
                     value={m.role}
-                    onChange={(e) => void change(m, e.target.value as 'editor' | 'viewer')}
+                    onChange={(e) => void change(m, e.target.value as 'editor' | 'accountant' | 'viewer')}
                     className="h-9 w-32 text-sm"
                   >
                     <option value="editor">Can edit</option>
+                    <option value="accountant">Accountant</option>
                     <option value="viewer">Can view</option>
                   </Select>
                   <IconButton label={`Remove ${m.name || 'them'}`} onClick={() => setRemoving(m)} className="hover:bg-negative-soft hover:text-negative">
@@ -174,8 +176,9 @@ export function SpacePeopleDialog({ space, onClose }: { space: Space; onClose: (
           <form onSubmit={makeInvite} className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
             <Field label="They will be able to" hint={ROLE_HELP[role]} className="flex-1">
               {(id) => (
-                <Select id={id} value={role} onChange={(e) => setRole(e.target.value as 'editor' | 'viewer')}>
+                <Select id={id} value={role} onChange={(e) => setRole(e.target.value as 'editor' | 'accountant' | 'viewer')}>
                   <option value="editor">Add and change records</option>
+                  <option value="accountant">Review as an accountant</option>
                   <option value="viewer">View only</option>
                 </Select>
               )}
@@ -187,7 +190,8 @@ export function SpacePeopleDialog({ space, onClose }: { space: Space; onClose: (
           {created && (
             <div role="status" className="mt-2 rounded-control border border-accent/30 bg-accent-soft/40 p-3.5">
               <p className="text-[13px] text-ink-2">
-                Invite for someone who {created.role === 'editor' ? 'can edit' : 'can view'}, until {day(created.expiresAt)}. This code is shown only now:
+                Invite for someone who {created.role === 'editor' ? 'can edit' : created.role === 'accountant' ? 'reviews as an accountant' : 'can view'}, until{' '}
+                {day(created.expiresAt)}. This code is shown only now:
               </p>
               <p className="mt-1.5 font-mono text-lg font-bold tracking-wider text-ink">{created.code}</p>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -261,7 +265,7 @@ export function JoinSpaceCard({ initialCode = '', onJoined }: { initialCode?: st
     toast(
       joined.value.already
         ? `You are already in ${joined.value.name}`
-        : `You joined ${joined.value.name}: you ${joined.value.role === 'viewer' ? 'can view it' : 'can add and change records'}`,
+        : `You joined ${joined.value.name}: you ${joined.value.role === 'viewer' ? 'can view it' : joined.value.role === 'accountant' ? 'can review it as its accountant' : 'can add and change records'}`,
     );
     await onJoined?.(joined.value.spaceId);
   }

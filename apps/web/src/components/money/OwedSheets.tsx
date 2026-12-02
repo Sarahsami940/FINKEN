@@ -2,7 +2,7 @@ import { formatDay, formatDueLabel, today } from '@finken/domain/dates';
 import { currencySymbol, formatMoney, moneyToInput, parseMoney } from '@finken/domain/format';
 import { habits, interestPaid, obligationPosition, obligationStatus, owedToYouKind, sharedAmount, sortByDateDesc, splitEqually, transactionLabel } from '@finken/domain/money';
 import type { Frequency, ID, Obligation, ObligationKind, Person, PersonRole, Transaction } from '@finken/domain/types';
-import { Ban, Pencil, Percent, RotateCcw, Trash2, Wallet } from 'lucide-react';
+import { Ban, MessageCircle, Pencil, Percent, RotateCcw, Trash2, Wallet } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { useAppState } from '../../data/hooks';
 import { store } from '../../data/store';
@@ -11,10 +11,12 @@ import { cn } from '../ui/cn';
 import { Field, Input, Select, Textarea } from '../ui/Field';
 import { Badge, ProgressBar, Segmented } from '../ui/Misc';
 import { ConfirmDialog, Modal } from '../ui/Modal';
+import { Tip } from '../ui/Tip';
 import { useToast } from '../ui/Toast';
 import { useRequestId } from '../ui/useRequestId';
 import { useAddFlow } from './AddFlow';
 import { AmountInput, cleanAmount, FormShell, LoanTerms, NEW_PERSON, PersonPicker, ReceivePayForm, resolvePerson } from './OwedForms';
+import { RemindDialog } from './RemindDialog';
 
 /** Plain-language wording for each kind of money owed. */
 export const KIND_WORDS: Record<ObligationKind, { noun: string; done: string; verb: string; settle: string }> = {
@@ -101,6 +103,7 @@ export function ObligationEditor({ obligation, kind: newKind = 'receivable', per
   const heading = obligation ? 'Edit details' : toYou ? 'Money to receive' : 'Money to pay';
   return (
     <FormShell title={heading} formId="obligation-form" submitLabel={obligation ? 'Save changes' : 'Save'} error={error} onClose={onClose} onSubmit={submit}>
+      {!obligation && owedToYouKind(kind) && <Tip id="owed-form" />}
       <AmountInput
         value={amount}
         currency={currency}
@@ -249,7 +252,7 @@ function InterestForm({ obligation, onClose }: { obligation: Obligation; onClose
 
 // ── Detail ─────────────────────────────────────────────────────────────────
 
-type Sub = 'settle' | 'interest' | 'edit' | 'delete' | 'write-off' | null;
+type Sub = 'settle' | 'interest' | 'edit' | 'delete' | 'write-off' | 'remind' | null;
 
 /** Everything about one receivable, payable or loan, with its history and actions. */
 export function ObligationSheet({ id, onClose }: { id: ID | null; onClose: () => void }) {
@@ -306,9 +309,16 @@ export function ObligationSheet({ id, onClose }: { id: ID | null; onClose: () =>
         description={o.title}
         footer={
           open ? (
-            <Button block variant="primary" size="lg" icon={<Wallet className="size-4" />} onClick={() => setSub('settle')}>
-              {words.settle}
-            </Button>
+            <div className="flex gap-2">
+              {person && owedToYouKind(o.kind) && (
+                <Button block size="lg" icon={<MessageCircle className="size-4" />} onClick={() => setSub('remind')}>
+                  Remind
+                </Button>
+              )}
+              <Button block variant="primary" size="lg" icon={<Wallet className="size-4" />} onClick={() => setSub('settle')}>
+                {words.settle}
+              </Button>
+            </div>
           ) : position.state === 'cancelled' ? (
             <Button block size="lg" icon={<RotateCcw className="size-4" />} onClick={() => writeOff(false)}>
               Reopen
@@ -400,6 +410,7 @@ export function ObligationSheet({ id, onClose }: { id: ID | null; onClose: () =>
       </Modal>
 
       {sub === 'settle' && <ReceivePayForm settle={o} onClose={() => setSub(null)} />}
+      {sub === 'remind' && person && <RemindDialog person={person} onClose={() => setSub(null)} />}
       {sub === 'interest' && <InterestForm obligation={o} onClose={() => setSub(null)} />}
       {sub === 'edit' && <ObligationEditor obligation={o} onClose={() => setSub(null)} />}
       <ConfirmDialog

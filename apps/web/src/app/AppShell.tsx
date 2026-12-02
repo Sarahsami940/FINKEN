@@ -29,8 +29,8 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 
 function Sidebar() {
   const { openMenu } = useAddFlow();
-  const { user, spaces, activeSpaceId, roles } = useAppState();
-  const viewOnly = roles[activeSpaceId ?? ''] === 'viewer';
+  const { user, spaces, activeSpaceId } = useAppState();
+  const viewOnly = !store.canEdit(activeSpaceId);
   const isBusiness = spaces.find((sp) => sp.id === activeSpaceId)?.type === 'business';
   const { pathname } = useLocation();
   const inMoney = pathname.startsWith('/money');
@@ -190,8 +190,8 @@ function PageLoading() {
 
 function BottomNav() {
   const { openMenu } = useAddFlow();
-  const { activeSpaceId, roles } = useAppState();
-  const viewOnly = roles[activeSpaceId ?? ''] === 'viewer';
+  const { activeSpaceId } = useAppState();
+  const viewOnly = !store.canEdit(activeSpaceId);
   return (
     <>
       {!viewOnly && (
@@ -262,8 +262,20 @@ function UpdateNotice() {
 /** In a Space shared with them to view only, says so wherever they are. */
 function ViewOnlyNotice() {
   const { spaces, activeSpaceId, roles } = useAppState();
-  if (roles[activeSpaceId ?? ''] !== 'viewer') return null;
+  const role = roles[activeSpaceId ?? ''];
+  if (role !== 'viewer' && role !== 'accountant') return null;
   const space = spaces.find((s) => s.id === activeSpaceId);
+  if (role === 'accountant') {
+    return (
+      <div role="status" className="mb-5 flex items-start gap-3 rounded-card border border-accent/30 bg-accent-soft px-4 py-3.5">
+        <Eye aria-hidden className="mt-0.5 size-[18px] shrink-0 text-accent-strong" />
+        <p className="min-w-0 flex-1 text-sm leading-relaxed text-ink-2">
+          <strong className="font-bold text-ink">You are the accountant for {space?.name ?? 'this Space'}.</strong> You can review every record and report, and fix the category or
+          note of a transaction. Amounts and new records stay with its owner and editors.
+        </p>
+      </div>
+    );
+  }
   return (
     <div role="status" className="mb-5 flex items-start gap-3 rounded-card border border-warning/30 bg-warning-soft px-4 py-3.5">
       <Eye aria-hidden className="mt-0.5 size-[18px] shrink-0 text-warning" />

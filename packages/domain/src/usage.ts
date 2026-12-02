@@ -30,10 +30,22 @@ const SCREENS: [RegExp, string][] = [
   [/^\/more\/categories$/, 'categories'],
   [/^\/more\/settings$/, 'settings'],
   [/^\/more\/import$/, 'import'],
+  [/^\/more\/plans$/, 'plans'],
 ];
 
 /** Things people do, counted (never what they entered). */
-export const ACTIONS = ['app:open', 'add:expense', 'add:income', 'add:transfer', 'import:done', 'export:done', 'reminders:on', 'feedback:sent', 'install:done'] as const;
+export const ACTIONS = [
+  'app:open',
+  'add:expense',
+  'add:income',
+  'add:transfer',
+  'import:done',
+  'export:done',
+  'reminders:on',
+  'feedback:sent',
+  'install:done',
+  'remind:sent',
+] as const;
 
 export const USAGE_EVENTS: ReadonlySet<string> = new Set([...SCREENS.map(([, name]) => `screen:${name}`), ...ACTIONS]);
 

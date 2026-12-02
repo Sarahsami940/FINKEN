@@ -9,7 +9,7 @@
 import { cashFlow, profitAndLoss } from '@finken/domain/business';
 import { monthRange, today, todayIn } from '@finken/domain/dates';
 import { accountBalances, obligationPosition, spendingByCategory, summarize, totalBalance } from '@finken/domain/money';
-import { budgetStatus, goalStatus, occurrenceId } from '@finken/domain/planning';
+import { budgetStatus, goalCategoryActivity, goalStatus, occurrenceId } from '@finken/domain/planning';
 import { parseSearch, runSearch } from '@finken/domain/search';
 import type { Transaction } from '@finken/domain/types';
 import { expectedEvents } from '@finken/domain/upcoming';
@@ -273,6 +273,98 @@ export function consistencyScenarios(label: string, setup: () => Promise<Scenari
       store.updateUser({ timeZone: 'Not/AZone' });
       expect(store.getState().user!.timeZone).toBe('Pacific/Kiritimati');
       store.updateUser({ timeZone: user.timeZone });
+    });
+
+    it('19. money moved between Spaces shows in both, is never income or spending, and goes as a pair', async () => {
+      const newSpace = (name: string, type: 'business' | 'family') => {
+        const sp = store.createSpace({ name, type, icon: 'briefcase', description: '', currency: 'PKR' })!;
+        return { id: sp.id, bank: store.getState().accounts.find((a) => a.spaceId === sp.id && a.kind === 'bank')!.id };
+      };
+      const biz = newSpace('QA Business', 'business');
+      const all = () => store.getState();
+      const balance = (sp: string) =>
+        totalBalance(
+          all().accounts.filter((a) => a.spaceId === sp),
+          all().transactions.filter((t) => t.spaceId === sp),
+        );
+      const before = [balance(spaceId), balance(biz.id)];
+      const monthBefore = thisMonth();
+      const input = { fromSpaceId: biz.id, fromAccountId: biz.bank, toSpaceId: spaceId, toAccountId: bank, amount: 600000, date: now, description: "Owner's pay" };
+
+      // Once, even when saved twice.
+      ok(store.moveBetweenSpaces(input, 'move-1'));
+      ok(store.moveBetweenSpaces(input, 'move-1'));
+      const pair = store.movePair('move-1')!;
+      expect([pair.out.spaceId, pair.in.spaceId]).toEqual([biz.id, spaceId]);
+      expect(all().transactions.filter((t) => t.id === 'move-1' || t.pairId === 'move-1')).toHaveLength(2);
+      expect([balance(spaceId), balance(biz.id)]).toEqual([before[0] + 600000, before[1] - 600000]);
+      const monthAfter = thisMonth();
+      expect([monthAfter.income, monthAfter.spent, monthAfter.movedIn]).toEqual([monthBefore.income, monthBefore.spent, 600000]);
+      expect(
+        profitAndLoss(
+          all().transactions.filter((t) => t.spaceId === biz.id),
+          all().categories,
+          month,
+        ).netProfit,
+      ).toBe(0);
+      // Halves are only ever made together.
+      expect(store.addTransaction({ ...draft('income', 100), type: 'move_in', otherSpaceId: biz.id, pairId: 'x' } as never).ok).toBe(false);
+
+      // Changing it changes both halves.
+      ok(store.updateMove(pair.in.id, { ...input, amount: 500000 }));
+      expect([store.movePair('move-1')!.out.amount, store.movePair('move-1')!.in.amount]).toEqual([500000, 500000]);
+      await env.settle();
+      const reopened = await env.reopen();
+      await reopened.init();
+      expect(reopened.movePair('move-1')).toMatchObject({ in: { spaceId, amount: 500000 } });
+
+      // Deleting one half deletes both; undo puts both back.
+      const removed = store.deleteTransaction(pair.in.id)!;
+      expect(all().transactions.some((t) => t.id === 'move-1' || t.id === pair.in.id)).toBe(false);
+      await env.settle();
+      store.restoreTransaction(removed);
+      expect(store.movePair('move-1')).not.toBeNull();
+      await env.settle();
+
+      // Sending it to a different Space replaces both halves (records never change Space).
+      const family = newSpace('QA Family', 'family');
+      ok(store.updateMove('move-1', { ...input, toSpaceId: family.id, toAccountId: family.bank }));
+      expect(store.movePair('move-1')).toBeNull();
+      const moved = all().transactions.find((t) => t.type === 'move_in' && t.spaceId === family.id)!;
+      expect(store.movePair(moved.id)).toMatchObject({ out: { spaceId: biz.id, amount: 600000 } });
+      expect(balance(spaceId)).toBe(before[0]);
+    });
+
+    it('21. a category note and a goal linked to a category are kept, and recategorising changes only the category', async () => {
+      const food0 = mine().categories.find((c) => c.id === food)!;
+      ok(store.updateCategory(food, { ...food0, notes: 'Groceries, not eating out' }));
+      const travel = mine().categories.find((c) => c.kind === 'expense' && c.id !== food)!;
+      const { goal } = ok(store.addGoal(spaceId, { name: 'Trip', targetAmount: 5000000, description: '', icon: 'plane', categoryId: travel.id }));
+      const { transaction } = ok(store.addTransaction(draft('expense', 2500, { categoryId: food })));
+      ok(store.recategorise(transaction.id, travel.id));
+      const after = mine().transactions.find((t) => t.id === transaction.id)!;
+      expect(after).toMatchObject({ categoryId: travel.id, amount: 2500, accountId: bank });
+      expect(goalCategoryActivity(mine().goals.find((g) => g.id === goal.id)!, mine().categories, mine().transactions)).toMatchObject({ amount: 2500, count: 1 });
+      expect(store.recategorise(transaction.id, mine().categories.find((c) => c.kind === 'income')!.id).ok).toBe(false);
+      await env.settle();
+      const reopened = await env.reopen();
+      await reopened.init();
+      const s = reopened.getState();
+      expect(s.categories.find((c) => c.id === food)?.notes).toBe('Groceries, not eating out');
+      expect(s.goals.find((g) => g.id === goal.id)?.categoryId).toBe(travel.id);
+      expect(s.transactions.find((t) => t.id === transaction.id)?.categoryId).toBe(travel.id);
+    });
+
+    it('20. a "Did you know?" tip, once seen, stays hidden on this device after a refresh', async () => {
+      store.seeTip('budget-form');
+      store.seeTip('budget-form');
+      expect(store.getState().tipsSeen.filter((t) => t === 'budget-form')).toHaveLength(1);
+      // Tips are remembered per device. Only browser storage reopens the same device here.
+      if (!storage) return;
+      await env.settle();
+      const reopened = await env.reopen();
+      await reopened.init();
+      expect(reopened.getState().tipsSeen).toContain('budget-form');
     });
   });
 }

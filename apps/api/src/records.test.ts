@@ -303,3 +303,76 @@ describe('two devices changing the same record', () => {
     expect((await eve.batch({ deletes: { transactions: ['eve-d'] } })).body).toMatchObject({ deleted: 1 });
   });
 });
+
+describe('moving money between Spaces', () => {
+  const biz = starter('dm-biz');
+  const home = starter('dm-home');
+  let dm: Awaited<ReturnType<typeof as>>;
+  const half = (id: string, from: ReturnType<typeof starter>, type: string, to: ReturnType<typeof starter>, pairId: string, extra: Json = {}) => ({
+    id,
+    spaceId: from.space,
+    type,
+    amount: 6000000,
+    currency: 'PKR',
+    date: now,
+    description: "Owner's pay",
+    accountId: from.bank,
+    otherSpaceId: to.space,
+    pairId,
+    status: 'confirmed',
+    ...extra,
+  });
+  const out = (id = 'dm-out', pair = 'dm-in', extra: Json = {}) => half(id, biz, 'move_out', home, pair, extra);
+  const into = (id = 'dm-in', pair = 'dm-out', extra: Json = {}) => half(id, home, 'move_in', biz, pair, extra);
+
+  beforeAll(async () => {
+    dm = await as('dm');
+    await dm.batch(biz.batch);
+    await dm.batch(home.batch);
+  });
+
+  it('saves both halves together, and they agree', async () => {
+    expect((await dm.batch({ puts: { transactions: [out(), into()] } })).status).toBe(200);
+    const saved = (await dm.list('transactions')).filter((t) => String(t.id).startsWith('dm-'));
+    expect(saved.map((t) => [t.id, t.type, t.otherSpaceId, t.pairId])).toEqual(
+      expect.arrayContaining([
+        ['dm-out', 'move_out', home.space, 'dm-in'],
+        ['dm-in', 'move_in', biz.space, 'dm-out'],
+      ]),
+    );
+  });
+
+  it('refuses a half on its own, or halves that do not match', async () => {
+    const alone = await dm.batch({ puts: { transactions: [out('dm-o2', 'dm-i2')] } });
+    expect(alone).toMatchObject({ status: 422, body: { error: 'Both sides of a move between Spaces must match.', id: 'dm-o2' } });
+    const uneven = await dm.batch({ puts: { transactions: [out('dm-o3', 'dm-i3'), into('dm-i3', 'dm-o3', { amount: 5000000 })] } });
+    expect(uneven.status).toBe(422);
+    const same = await dm.batch({ puts: { transactions: [{ ...out('dm-o4', 'dm-i4'), otherSpaceId: biz.space }] } });
+    // The database itself refuses this one.
+    expect(same.status).toBe(422);
+  });
+
+  it('removes both halves together, never one', async () => {
+    const one = await dm.batch({ deletes: { transactions: ['dm-in'] } });
+    expect(one).toMatchObject({ status: 422, body: { error: 'Both sides of a move between Spaces are removed together.' } });
+    expect((await dm.batch({ deletes: { transactions: ['dm-in', 'dm-out'] } })).status).toBe(200);
+    expect((await dm.list('transactions')).some((t) => t.id === 'dm-in' || t.id === 'dm-out')).toBe(false);
+  });
+
+  it('needs the right to change both Spaces', async () => {
+    const other = starter('dm-other');
+    const stranger = await as('dm-stranger');
+    await stranger.batch(other.batch);
+    // Into someone else's Space: refused the same way as any record there.
+    const res = await dm.batch({ puts: { transactions: [half('dm-o5', biz, 'move_out', other, 'dm-i5')] } });
+    expect(res.status).toBe(403);
+  });
+
+  it('keeps the other half when a whole Space is deleted', async () => {
+    expect((await dm.batch({ puts: { transactions: [out('dm-o6', 'dm-i6'), into('dm-i6', 'dm-o6')] } })).status).toBe(200);
+    const ids = (await dm.list('transactions')).filter((t) => t.spaceId === biz.space).map((t) => t.id as string);
+    const gone = await dm.batch({ deletes: { transactions: ids, accounts: [biz.bank], categories: [biz.food, `${biz.space}:pay`], spaces: [biz.space] } });
+    expect(gone.status).toBe(200);
+    expect((await dm.list('transactions')).some((t) => t.id === 'dm-i6')).toBe(true);
+  });
+});

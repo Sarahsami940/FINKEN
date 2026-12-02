@@ -86,13 +86,13 @@ export async function listMembers(db: Db, spaceId: string, userId: string): Prom
 
 export interface Invite {
   id: number;
-  role: 'editor' | 'viewer';
+  role: 'editor' | 'accountant' | 'viewer';
   createdAt: string;
   expiresAt: string;
 }
 
 /** A new invite for one person. The code is returned once and never stored. */
-export async function createInvite(db: Db, spaceId: string, userId: string, role: 'editor' | 'viewer', make = newInviteCode): Promise<Invite & { code: string }> {
+export async function createInvite(db: Db, spaceId: string, userId: string, role: 'editor' | 'accountant' | 'viewer', make = newInviteCode): Promise<Invite & { code: string }> {
   await mustOwn(db, spaceId, userId);
   const open = await db.query('select id from space_invites where space_id = $1 and used_at is null and revoked_at is null and expires_at > now()', [spaceId]);
   if (open.length >= 20) throw new SharingError('This Space already has 20 invites waiting. Cancel some first.', 409);
@@ -109,7 +109,7 @@ export async function createInvite(db: Db, spaceId: string, userId: string, role
 /** Invites not yet used, for the owner. */
 export async function listInvites(db: Db, spaceId: string, userId: string): Promise<Invite[]> {
   await mustOwn(db, spaceId, userId);
-  const rows = await db.query<{ id: string; role: 'editor' | 'viewer'; created_at: string; expires_at: string }>(
+  const rows = await db.query<{ id: string; role: 'editor' | 'accountant' | 'viewer'; created_at: string; expires_at: string }>(
     `select id::text, role, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at, to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as expires_at
      from space_invites where space_id = $1 and used_at is null and revoked_at is null and expires_at > now() order by id`,
     [spaceId],
@@ -131,7 +131,7 @@ export async function joinSpace(db: Db, userId: string, code: string): Promise<{
   return db.transaction(async (tx) => {
     // The batch lock: new change numbers must not interleave with a batch being written.
     await tx.query('select pg_advisory_xact_lock(7240)');
-    const [invite] = await tx.query<{ id: string; space_id: string; role: 'editor' | 'viewer'; name: string }>(
+    const [invite] = await tx.query<{ id: string; space_id: string; role: 'editor' | 'accountant' | 'viewer'; name: string }>(
       `select i.id::text, i.space_id, i.role, s.name from space_invites i join spaces s on s.id = i.space_id
        where i.code_hash = $1 and i.used_at is null and i.revoked_at is null and i.expires_at > now() and s.deleted_at is null for update of i`,
       [hashCode(code)],
@@ -148,7 +148,7 @@ export async function joinSpace(db: Db, userId: string, code: string): Promise<{
 }
 
 /** The owner changes what a member may do. The owner's own role never changes here. */
-export async function changeRole(db: Db, spaceId: string, ownerId: string, memberId: string, role: 'editor' | 'viewer'): Promise<void> {
+export async function changeRole(db: Db, spaceId: string, ownerId: string, memberId: string, role: 'editor' | 'accountant' | 'viewer'): Promise<void> {
   await mustOwn(db, spaceId, ownerId);
   if (memberId === ownerId) throw new SharingError('You own this Space, so your role cannot change.', 400);
   const rows = await db.query(`update space_members set role = $3 where space_id = $1 and user_id = $2 and role <> 'owner' returning user_id`, [spaceId, memberId, role]);

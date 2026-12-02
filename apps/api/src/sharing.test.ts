@@ -63,7 +63,7 @@ async function businessSpace(owner: Person) {
   return { spaceId, puts, count };
 }
 
-async function invite(owner: Person, spaceId: string, role: 'editor' | 'viewer') {
+async function invite(owner: Person, spaceId: string, role: 'editor' | 'accountant' | 'viewer') {
   const res = await call(owner, 'POST', `/v1/spaces/${spaceId}/invites`, { role });
   expect(res.statusCode, res.body).toBe(201);
   return res.json() as { id: number; code: string; role: string; expiresAt: string };
@@ -265,5 +265,38 @@ describe('what each role may do', () => {
     expect((await call(boss, 'DELETE', '/v1/me', { confirm: 'DELETE' })).statusCode).toBe(200);
     expect((await changes(staff)).memberships.map((m) => m.spaceId)).not.toContain(shop.spaceId);
     expect(((await call(staff, 'GET', '/v1/records/transactions')).json().records as Rec[]).filter((r) => r.spaceId === shop.spaceId)).toEqual([]);
+  });
+});
+
+describe('an accountant', () => {
+  it('reviews everything and fixes categories and notes, but adds, deletes and changes amounts never', async () => {
+    const owner = await person('acc-owner');
+    const accountant = await person('acc-accountant');
+    const { spaceId, puts } = await businessSpace(owner);
+    expect((await join(accountant, (await invite(owner, spaceId, 'accountant')).code)).statusCode).toBe(200);
+    expect((await changes(accountant)).memberships).toContainEqual({ spaceId, role: 'accountant' });
+
+    const expense = puts.transactions!.find((t) => t.type === 'expense' && t.categoryId)!;
+    const other = puts.categories!.find((c) => c.kind === 'expense' && c.id !== expense.categoryId)!;
+    const batch = (body: object) => call(accountant, 'POST', '/v1/batch', body);
+
+    // Fixing the category and adding a note: allowed.
+    const fixed = { ...expense, categoryId: other.id, subcategoryId: undefined, notes: 'Checked against the receipt' };
+    expect((await batch({ puts: { transactions: [fixed] } })).statusCode).toBe(200);
+    const saved = (await call(owner, 'POST', '/v1/records/transactions/get', { ids: [expense.id] })).json() as { records: Rec[] };
+    expect(saved.records[0]).toMatchObject({ categoryId: other.id, notes: 'Checked against the receipt', amount: expense.amount });
+
+    // The money rules still apply: an income category is refused.
+    const income = puts.categories!.find((c) => c.kind === 'income')!;
+    expect((await batch({ puts: { transactions: [{ ...fixed, categoryId: income.id }] } })).statusCode).toBe(422);
+
+    // Anything else is refused.
+    const amount = await batch({ puts: { transactions: [{ ...fixed, amount: Number(expense.amount) + 100 }] } });
+    expect(amount.statusCode).toBe(403);
+    expect(amount.json()).toMatchObject({ error: 'As an accountant you can change only the category and note of a transaction.' });
+    expect((await batch({ puts: { transactions: [{ ...fixed, id: 'acc-new' }] } })).statusCode).toBe(403);
+    expect((await batch({ deletes: { transactions: [expense.id] } })).statusCode).toBe(403);
+    expect((await batch({ puts: { categories: [{ ...other, name: 'Renamed' }] } })).statusCode).toBe(403);
+    expect((await call(accountant, 'POST', `/v1/spaces/${spaceId}/invites`, { role: 'viewer' })).statusCode).toBe(404);
   });
 });
