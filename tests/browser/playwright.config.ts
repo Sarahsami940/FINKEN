@@ -13,7 +13,8 @@ import { defineConfig, devices } from '@playwright/test';
 const API = 4100;
 export const LOCAL_URL = 'http://localhost:5191';
 export const ACCOUNT_URL = 'http://localhost:5192';
-const channel = process.env.CI ? undefined : (process.env.FINKEN_BROWSER ?? 'msedge');
+// In CI, full Chromium (not the headless shell, which can't show notifications).
+const channel = process.env.CI ? 'chromium' : (process.env.FINKEN_BROWSER ?? 'msedge');
 
 export default defineConfig({
   testDir: './src',

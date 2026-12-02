@@ -65,6 +65,15 @@ test('shows one reminder a day when something is due, without amounts or names',
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
+  // Some headless browsers (in CI) accept notifications but never show them. Then there is nothing to check here.
+  const canShow = await page.evaluate(async () => {
+    const sw = await navigator.serviceWorker.ready;
+    await sw.showNotification('probe', { tag: 'probe', silent: true });
+    const shown = (await sw.getNotifications({ tag: 'probe' })).length > 0;
+    for (const n of await sw.getNotifications({ tag: 'probe' })) n.close();
+    return shown;
+  });
+  test.skip(!canShow && Boolean(process.env.CI), 'This browser cannot show notifications');
   // Something due today, so there is a reminder whatever the demo data holds.
   await page.goto(`${BUILT_URL}/money/recurring`);
   await page.getByRole('button', { name: 'New recurring item' }).click();

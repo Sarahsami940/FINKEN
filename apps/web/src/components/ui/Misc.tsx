@@ -70,7 +70,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
             onClick={() => onChange(option.value)}
             className={cn(
               'h-9 flex-1 whitespace-nowrap rounded-[0.55rem] px-3.5 text-sm font-semibold transition-colors',
-              active ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:text-ink',
+              active ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink',
             )}
           >
             {option.label}

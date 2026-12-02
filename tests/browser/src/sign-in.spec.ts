@@ -48,7 +48,8 @@ test('signs up on the provider’s page, stays signed in, and signs out everywhe
   await page.getByRole('button', { name: 'Log out' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Log out' }).click();
   await expect(page.getByRole('button', { name: 'Get Started' })).toBeVisible();
-  expect(await session(page)).toBeNull();
+  // Logging out may still be loading the start page; read again until it settles.
+  await expect.poll(() => session(page)).toBeNull();
 
   // Signing in again is the same account, with the Space made before.
   await page.getByRole('button', { name: 'Log in' }).click();
