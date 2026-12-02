@@ -96,6 +96,7 @@ apps/
 tests/e2e/            The web store against the real API and Postgres
 docs/API.md            Endpoints, sign-in, permissions and the server's checks
 docs/ENVIRONMENTS.md   Development, staging and production
+docs/DEPLOY-LIGHTSAIL.md Deploying on an AWS Lightsail server
 docker-compose.yml     Local Postgres for development
 .github/               Automatic checks (CI) and dependency updates
 ```
@@ -255,6 +256,7 @@ npm run load -w @finken/e2e  # 20 people at once; checks every expense arrives e
 
 **Documents:**
 - [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md): settings and environments;
+- [docs/DEPLOY-LIGHTSAIL.md](docs/DEPLOY-LIGHTSAIL.md): deploying on an AWS Lightsail server, step by step;
 - [docs/API.md](docs/API.md): the API, sync and moving browser data;
 - [docs/SECURITY.md](docs/SECURITY.md): threats, protections and tests;
 - [docs/PRIVACY.md](docs/PRIVACY.md): what is kept, for how long, export and deletion;

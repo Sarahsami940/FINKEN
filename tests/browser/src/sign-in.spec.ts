@@ -8,7 +8,9 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectAccessible, SIGN_IN_PROVIDER, SIGN_IN_URL } from './helpers';
 
-const session = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('finken:session') ?? 'null') as { idToken: string; refreshToken: string } | null);
+type Session = { idToken: string; refreshToken: string } | null;
+/** The saved sign-in. Read again on the next try if the page is between two loads. */
+const session = (page: Page): Promise<Session | undefined> => page.evaluate(() => JSON.parse(localStorage.getItem('finken:session') ?? 'null') as Session).catch(() => undefined);
 
 test('signs up on the provider’s page, stays signed in, and signs out everywhere', async ({ page }) => {
   await page.goto(SIGN_IN_URL);
@@ -37,7 +39,9 @@ test('signs up on the provider’s page, stays signed in, and signs out everywhe
   await page.waitForTimeout(6_000);
   await page.reload();
   await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening), Noor/ })).toBeVisible();
-  await expect.poll(async () => (await session(page))?.idToken, { timeout: 15_000 }).not.toBe(first?.idToken);
+  // Renewing is a trip to the provider, which can be slow while every other test server is busy.
+  // A read between two page loads counts as not renewed yet.
+  await expect.poll(async () => (await session(page))?.idToken ?? first?.idToken, { timeout: 30_000 }).not.toBe(first?.idToken);
 
   // Log out: the provider's session ends too, and Finken opens at the start.
   await page.goto(`${SIGN_IN_URL}/more/settings`);
@@ -58,8 +62,10 @@ test('cancelling on the provider’s page says so, and trying again works', asyn
   await page.goto(SIGN_IN_URL);
   await page.getByRole('button', { name: 'Log in' }).click();
   await page.getByRole('button', { name: 'Continue to sign in' }).click();
+  // Only on the provider's own page; then back to Finken, which can take a while when the servers are busy.
+  await expect(page).toHaveURL(new RegExp(`^${SIGN_IN_PROVIDER}/authorize\\?`));
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('heading', { name: 'Signing in did not finish' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Signing in did not finish' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Signing in was cancelled.')).toBeVisible();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page).toHaveURL(new RegExp(`^${SIGN_IN_PROVIDER}/authorize\\?`));

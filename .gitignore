@@ -13,3 +13,4 @@ tests/browser/test-results/
 tests/browser/playwright-report/
 # Local development data (accounts and records from npm run dev:api:local)
 .local-data/
+release/
