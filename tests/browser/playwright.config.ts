@@ -29,7 +29,7 @@ export default defineConfig({
     {
       command: 'npm run dev:memory -w @finken/api',
       cwd: '../..',
-      env: { PORT: String(API), BETA_ACCESS: 'invite', DEV_INVITE_CODE: 'FNK-TEST-2026', APP_URL: ACCOUNT_URL },
+      env: { PORT: String(API), BETA_ACCESS: 'invite', DEV_INVITE_CODE: 'FNK-TEST-2026', APP_URL: ACCOUNT_URL, RELAXED_LIMITS: '1' },
       url: `http://127.0.0.1:${API}/health`,
       reuseExistingServer: false,
       timeout: 120_000,

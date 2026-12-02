@@ -1,4 +1,4 @@
-import { account } from './account';
+import { account, stopTrying, tryingFinken } from './account';
 import { turnOffReminders } from './reminders';
 import { store } from './store';
 
@@ -9,6 +9,8 @@ import { store } from './store';
 export async function leaveFinken() {
   window.history.replaceState(null, '', '/');
   store.signOut();
+  // Leaving the demo goes back to Finken with accounts.
+  if (tryingFinken) return stopTrying();
   if (account) {
     // The next person on this device must not get this person's reminders.
     await turnOffReminders().catch(() => {});

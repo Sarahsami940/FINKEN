@@ -51,7 +51,10 @@ if (process.argv.includes('--sign-in')) {
   // A fixed secret is fine here: this server is only ever on this computer. Real servers set their own.
   auth = { AUTH_MODE: 'password', AUTH_SECRET: 'finken-local-development-only-not-a-real-secret', APP_URL: appUrl };
 }
-const app = buildApp({ db, config: { NODE_ENV: 'development', LOG_LEVEL: 'info', BETA_ACCESS, ...auth } });
+// Automated test runs create many accounts from one address; RELAXED_LIMITS=1 lets them. Never set it elsewhere.
+const roomy = { max: 100_000, windowMs: 60_000 };
+const limits = process.env.RELAXED_LIMITS === '1' ? { register: roomy, login: roomy, forgot: roomy, emailLink: roomy } : {};
+const app = buildApp({ db, config: { NODE_ENV: 'development', LOG_LEVEL: 'info', BETA_ACCESS, ...auth }, limits });
 await app.listen({ host: '127.0.0.1', port: Number(process.env.PORT ?? 4000) });
 console.log(
   `Finken API on http://127.0.0.1:${process.env.PORT ?? 4000}, ${dataDir ? `keeping data in ${dataDir}` : 'keeping nothing (in memory)'}; sign-in: ${auth.AUTH_MODE === 'password' ? "Finken's own" : 'outside provider'}.`,

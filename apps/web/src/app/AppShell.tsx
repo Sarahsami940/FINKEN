@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { FeedbackButton } from '../components/beta/Beta';
 import { useAddFlow } from '../components/money/AddFlow';
 import { cn } from '../components/ui/cn';
+import { stopTrying, tryingFinken } from '../data/account';
 import { useAppState } from '../data/hooks';
 import { applyUpdate, usePwa } from '../data/pwa';
 import { store } from '../data/store';
@@ -285,11 +286,23 @@ function GuestNotice() {
         <div className="mb-5 flex items-start gap-3 rounded-card border border-line bg-surface px-4 py-3.5 shadow-card sm:items-center">
           <Info aria-hidden className="mt-0.5 size-[18px] shrink-0 text-accent sm:mt-0" />
           <p className="min-w-0 flex-1 text-sm leading-relaxed text-ink-2">
-            <strong className="font-bold text-ink">You are trying Finken as a guest.</strong> Everything you add is saved only in this browser.{' '}
-            <button type="button" onClick={() => setCreating(true)} className="font-bold text-accent hover:text-accent-strong">
-              Create an account
-            </button>{' '}
-            to keep it under your own login.
+            {tryingFinken ? (
+              <>
+                <strong className="font-bold text-ink">You are trying Finken with sample data.</strong>{' '}
+                <button type="button" onClick={() => stopTrying('register')} className="font-bold text-accent hover:text-accent-strong">
+                  Create your Finken account
+                </button>{' '}
+                to save and sync your data. What you add here can come with you.
+              </>
+            ) : (
+              <>
+                <strong className="font-bold text-ink">You are trying Finken as a guest.</strong> Everything you add is saved only in this browser.{' '}
+                <button type="button" onClick={() => setCreating(true)} className="font-bold text-accent hover:text-accent-strong">
+                  Create an account
+                </button>{' '}
+                to keep it under your own login.
+              </>
+            )}
           </p>
           <button
             type="button"

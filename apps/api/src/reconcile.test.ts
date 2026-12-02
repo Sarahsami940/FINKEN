@@ -40,7 +40,10 @@ describe('reconciliation', () => {
     const report = await reconcile(db);
     expect(report.problems).toEqual([]);
     expect(report.spaces).toBe(6);
-    expect(report.records).toBeGreaterThan(1000);
+    // Every record saved was checked (how many depends on the day of the month the sample data is built on).
+    const saved = seeds.reduce((n, seed) => n + Object.entries(seed).reduce((m, [k, v]) => m + (k !== 'spaceIdByType' && Array.isArray(v) ? v.length : 0), 0), 0);
+    expect(report.records).toBe(saved);
+    expect(report.records).toBeGreaterThan(500);
   });
 
   it('finds and names damage made directly in the database, leaving everything else alone', async () => {

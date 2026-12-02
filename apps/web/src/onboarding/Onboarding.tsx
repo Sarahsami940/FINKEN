@@ -7,7 +7,7 @@ import { Button } from '../components/ui/Button';
 import { cn } from '../components/ui/cn';
 import { Field, Input, Select } from '../components/ui/Field';
 import { iconFor } from '../components/ui/icons';
-import { type Account, account } from '../data/account';
+import { type Account, account, startTrying, stopTrying, takeStartStep, tryingFinken } from '../data/account';
 import { useAppState } from '../data/hooks';
 import { leaveFinken } from '../data/session';
 import { store } from '../data/store';
@@ -418,13 +418,16 @@ export function MoveDataStep({ account, onDone }: { account: Account; onDone: (c
 }
 
 /** Everything a visitor sees before they are inside Finken. */
+/** Where onboarding opens after moving between the demo and the account; read once per page load. */
+const START_STEP = takeStartStep();
+
 export function Onboarding() {
-  const [step, setStep] = useState<Step>('welcome');
+  const [step, setStep] = useState<Step>(START_STEP ?? 'welcome');
   const [busy, setBusy] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
 
   if (account) {
-    if (step === 'welcome') return <Welcome onStart={() => setStep('register')} onLogin={() => setStep('login')} />;
+    if (step === 'welcome') return <Welcome onStart={() => setStep('register')} onTry={startTrying} onLogin={() => setStep('login')} />;
     if (account.provider) return <ProviderSignIn account={account} signUp={step === 'register'} onBack={() => setStep('welcome')} />;
     // Finken's own sign-in.
     if (step === 'register') {
@@ -458,6 +461,10 @@ export function Onboarding() {
     );
   }
 
+  // Trying the demo of Finken with accounts: signing up and logging in are the real account's.
+  if (tryingFinken && step !== 'guest') {
+    return <Welcome onStart={() => stopTrying('register')} onTry={() => setStep('guest')} onLogin={() => stopTrying('login')} />;
+  }
   if (step === 'welcome') {
     return <Welcome onStart={() => setStep('register')} onTry={() => setStep('guest')} onLogin={() => setStep('login')} />;
   }

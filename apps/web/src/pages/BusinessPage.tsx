@@ -37,6 +37,7 @@ import { Badge, EmptyState, PageHeader, Segmented } from '../components/ui/Misc'
 import { useToast } from '../components/ui/Toast';
 import { useSpaceData } from '../data/hooks';
 import { store } from '../data/store';
+import { BackButton } from './MoneyPages';
 
 type Tab = 'overview' | 'contacts' | 'owed' | 'pnl' | 'cash' | 'reports';
 const TABS: { value: Tab; label: string }[] = [
@@ -78,6 +79,7 @@ export function BusinessPage() {
 
   return (
     <div>
+      <BackButton />
       <PageHeader title="Business" subtitle={`${space.name}: sales, costs, cash and who owes what`} />
       <div className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
         <Segmented value={p.tab} onChange={(v) => p.update({ tab: v === 'overview' ? null : v })} options={TABS} label="Business view" />

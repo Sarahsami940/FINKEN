@@ -3,7 +3,7 @@ import { accountBalances } from '@finken/domain/money';
 import type { Account } from '@finken/domain/types';
 import { ArrowLeft, BriefcaseBusiness, ChevronRight, Pencil, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { MONEY_SECTIONS } from '../app/nav';
 import { Button, IconButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -12,6 +12,28 @@ import { accountIcon } from '../components/ui/icons';
 import { PageHeader } from '../components/ui/Misc';
 import { useSpaceData } from '../data/hooks';
 import { AccountEditor, OwedCard } from './MoneyParts';
+
+/**
+ * "Back" for screens that open from several places (Today, Search,
+ * Business): returns to whichever screen the person came from, or to
+ * `fallback` when Finken was opened straight on this screen.
+ */
+export function BackButton({ fallback = '/' }: { fallback?: string }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  // The first screen opened in this tab has the key "default": there is nothing in Finken to go back to.
+  const canGoBack = location.key !== 'default';
+  return (
+    <button
+      type="button"
+      onClick={() => (canGoBack ? navigate(-1) : navigate(fallback))}
+      className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-3 hover:text-ink"
+    >
+      <ArrowLeft aria-hidden className="size-4" />
+      Back
+    </button>
+  );
+}
 
 export function BackLink({ to, children }: { to: string; children: string }) {
   return (

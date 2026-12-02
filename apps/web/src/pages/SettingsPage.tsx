@@ -9,7 +9,7 @@ import { Field, Input, Select } from '../components/ui/Field';
 import { Badge, PageHeader } from '../components/ui/Misc';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
-import { account, useProfile } from '../data/account';
+import { account, stopTrying, tryingFinken, useProfile } from '../data/account';
 import { useAppState } from '../data/hooks';
 import { installApp, usePwa } from '../data/pwa';
 import { turnOffReminders, turnOnReminders, useReminders } from '../data/reminders';
@@ -323,8 +323,15 @@ export function SettingsPage() {
 
         {user.isGuest && (
           <Card className="border-accent/30 bg-accent-soft/40">
-            <CardHeader title="Create your Finken account" subtitle="Keep what you have added under your own login, separate from the demo. Everything moves across with you." />
-            <Button variant="primary" icon={<UserRoundPlus className="size-4" />} onClick={() => setCreating(true)}>
+            <CardHeader
+              title="Create your Finken account"
+              subtitle={
+                tryingFinken
+                  ? 'Save and sync your data, on every device you use. After signing up, you choose what to bring in from this demo.'
+                  : 'Keep what you have added under your own login, separate from the demo. Everything moves across with you.'
+              }
+            />
+            <Button variant="primary" icon={<UserRoundPlus className="size-4" />} onClick={() => (tryingFinken ? stopTrying('register') : setCreating(true))}>
               Create account
             </Button>
           </Card>

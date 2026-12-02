@@ -16,6 +16,7 @@ import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
 import { EmptyState, ProgressBar } from '../components/ui/Misc';
 import { useSpaceData } from '../data/hooks';
+import { BackButton } from './MoneyPages';
 
 /** A dedicated view of one day: what happened, what is due, and what is left. */
 export function TodayPage() {
@@ -80,6 +81,7 @@ export function TodayPage() {
 
   return (
     <div>
+      <BackButton />
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <Link to="/" className="text-sm font-semibold text-ink-3 hover:text-ink">

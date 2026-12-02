@@ -519,5 +519,58 @@ const noSubscribe = () => () => {};
 
 const API_URL = (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL?.trim();
 
-/** The account connection, or null when Finken keeps everything in this browser. */
-export const account: Account | null = API_URL ? new Account(API_URL.replace(/\/$/, '')) : null;
+// ── Trying Finken before signing up ───────────────────────────────────────
+//
+// With accounts, a visitor can still try Finken first, as the brief asks: the
+// demo runs entirely in this browser, exactly like browser-only Finken, with
+// nothing sent to the server. "Create your Finken account" then leaves the
+// demo for the real sign-up, and after signing up Finken offers to bring in
+// what they added (the same move as for any data saved in this browser).
+
+const TRYING_KEY = 'finken:trying';
+const START_KEY = 'finken:start';
+
+/** True when Finken has accounts (VITE_API_URL), whether or not this visitor is trying the demo. */
+export const accountsAvailable = Boolean(API_URL);
+
+function readFlag(): boolean {
+  try {
+    return localStorage.getItem(TRYING_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** This visitor is trying the demo in this browser instead of using an account. */
+export const tryingFinken = accountsAvailable && readFlag();
+
+/** Which screen onboarding opens on after switching between the demo and the account (read once). */
+export function takeStartStep(): 'guest' | 'register' | 'login' | null {
+  try {
+    const step = sessionStorage.getItem(START_KEY);
+    sessionStorage.removeItem(START_KEY);
+    return step === 'guest' || step === 'register' || step === 'login' ? step : null;
+  } catch {
+    return null;
+  }
+}
+
+function switchTo(trying: boolean, step: 'guest' | 'register' | 'login' | null) {
+  try {
+    if (trying) localStorage.setItem(TRYING_KEY, '1');
+    else localStorage.removeItem(TRYING_KEY);
+    if (step) sessionStorage.setItem(START_KEY, step);
+  } catch {
+    // Without storage the demo cannot be kept apart; Finken simply opens at the start.
+  }
+  window.location.assign('/');
+}
+
+/** Opens the demo, in this browser only. */
+export const startTrying = () => switchTo(true, 'guest');
+
+/** Leaves the demo for the real account: signing up, logging in, or the welcome screen. */
+export const stopTrying = (next: 'register' | 'login' | null = null) => switchTo(false, next);
+
+/** The account connection, or null when Finken keeps everything in this browser (browser-only Finken, or the demo). */
+export const account: Account | null = API_URL && !tryingFinken ? new Account(API_URL.replace(/\/$/, '')) : null;

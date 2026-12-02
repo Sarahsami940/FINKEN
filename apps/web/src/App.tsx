@@ -74,8 +74,9 @@ export function App() {
     return (
       <MoveDataStep
         account={account}
-        onDone={(choice) => {
-          if (choice === 'later') account?.dismissMove(user.id);
+        onDone={() => {
+          // Either way the question has been answered: anything left can still be moved from Settings.
+          account?.dismissMove(user.id);
           setMoveClosed(true);
         }}
       />
