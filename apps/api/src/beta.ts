@@ -16,17 +16,19 @@
  *
  * Run as a command (see docs/BETA.md):
  *   npm run beta -w @finken/api -- invite --wave 1 --count 20
+ *   npm run beta -w @finken/api -- invite --wave 1 --email sana@example.com --email ali@example.com
  *   npm run beta -w @finken/api -- report
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isPlan, PLAN_INFO, type Plan } from '@finken/domain/plans';
 import { isUsageEvent } from '@finken/domain/usage';
 import type { Config } from './config';
 import { loadConfig } from './config';
 import { connect, type Db } from './db';
+import { inviteEmail, logMailer, type Mailer, smtpMailer } from './mail';
 import type { ReconcileReport } from './reconcile';
+import { startedAs } from './runAs';
 
 /** Today on the server's calendar (UTC), which every daily count uses. */
 const TODAY = `(now() at time zone 'utc')::date`;
@@ -372,6 +374,9 @@ export function formatReport(f: LaunchFacts, gates: Gate[]): string {
 const HELP = `Finken beta commands:
   invite --wave N [--count 10] [--uses 1] [--days 30] [--note "who it is for"]
                          Make invite codes. They are printed once and never stored.
+  invite --wave N --email a@example.com [--email b@example.com ...] [--days 30]
+                         Email each person their own code, for one person, with a link
+                         that fills it in. The addresses are not stored.
   waves                  How many codes each wave has, and how many people joined.
   revoke --wave N        Stop a wave's unused codes working.
   feedback [--all]       Feedback not looked at yet (or everything).
@@ -387,7 +392,43 @@ export async function setPlan(db: Db, email: string, plan: Plan): Promise<boolea
   return rows.length > 0;
 }
 
-export async function runCommand(db: Db, argv: string[], print: (line: string) => void = console.log): Promise<number> {
+/** Where invitation emails go, and the address their link opens. */
+export interface InviteMail {
+  mailer: Mailer;
+  appUrl: string;
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** One code per person, each sent in its own email. A code that could not be sent is printed, so it can be passed on by hand. */
+async function emailInvites(db: Db, emails: string[], opts: { wave: number; days?: number; note?: string }, mail: InviteMail, print: (line: string) => void) {
+  const list = [
+    ...new Set(
+      emails
+        .flatMap((e) => e.split(','))
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
+  const bad = list.filter((e) => !EMAIL.test(e));
+  if (bad.length) throw new Error(`Not an email address: ${bad.join(', ')}`);
+  if (!list.length) throw new Error('Give at least one --email.');
+  let failed = 0;
+  for (const to of list) {
+    const [code] = await createInvites(db, { wave: opts.wave, count: 1, uses: 1, days: opts.days, note: opts.note });
+    try {
+      await mail.mailer.send(inviteEmail(to, code, mail.appUrl, opts.days));
+      print(`Sent ${to} a code.`);
+    } catch {
+      failed++;
+      print(`Could not email ${to}. Their code is ${code}; pass it on yourself.`);
+    }
+  }
+  print(`Wave ${opts.wave}: ${plural(list.length - failed, 'invitation')} sent${failed ? `, ${failed} not sent` : ''}.`);
+  return failed ? 1 : 0;
+}
+
+export async function runCommand(db: Db, argv: string[], print: (line: string) => void = console.log, mail?: InviteMail): Promise<number> {
   const { positionals, values } = parseArgs({
     args: argv,
     allowPositionals: true,
@@ -397,6 +438,7 @@ export async function runCommand(db: Db, argv: string[], print: (line: string) =
       uses: { type: 'string' },
       days: { type: 'string' },
       note: { type: 'string' },
+      email: { type: 'string', multiple: true },
       all: { type: 'boolean' },
       id: { type: 'string' },
       status: { type: 'string' },
@@ -406,6 +448,10 @@ export async function runCommand(db: Db, argv: string[], print: (line: string) =
   const int = (v: string | undefined, fallback?: number) => (v === undefined ? fallback : Number.parseInt(v, 10));
   switch (positionals[0]) {
     case 'invite': {
+      if (values.email?.length) {
+        if (!mail) throw new Error('Emailing invitations needs the mail settings (SMTP_URL, MAIL_FROM, APP_URL).');
+        return emailInvites(db, values.email, { wave: int(values.wave) ?? Number.NaN, days: int(values.days), note: values.note }, mail, print);
+      }
       const codes = await createInvites(db, {
         wave: int(values.wave) ?? Number.NaN,
         count: int(values.count, 10)!,
@@ -457,10 +503,15 @@ export async function runCommand(db: Db, argv: string[], print: (line: string) =
 }
 
 // Run directly: npm run beta -w @finken/api -- <command> (in production: node dist/beta.js <command>).
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const db = connect(loadConfig().DATABASE_URL);
+if (startedAs('beta')) {
+  const config = loadConfig();
+  const db = connect(config.DATABASE_URL);
+  const mail: InviteMail = {
+    mailer: config.SMTP_URL ? smtpMailer(config.SMTP_URL, config.MAIL_FROM ?? 'Finken <no-reply@localhost>') : logMailer(),
+    appUrl: config.APP_URL,
+  };
   try {
-    process.exitCode = await runCommand(db, process.argv.slice(2));
+    process.exitCode = await runCommand(db, process.argv.slice(2), console.log, mail);
   } catch (err) {
     console.error((err as Error).message);
     process.exitCode = 1;

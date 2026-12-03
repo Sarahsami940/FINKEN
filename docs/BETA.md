@@ -26,6 +26,7 @@ People are asked about sharing usage once, on Home, and can change their answer 
 ```bash
 npm run beta -w @finken/api -- invite --wave 1 --count 20             # 20 codes, one person each
 npm run beta -w @finken/api -- invite --wave 2 --count 5 --uses 10 --days 14 --note "shop owners"
+npm run beta -w @finken/api -- invite --wave 1 --email sana@example.com --email ali@example.com   # email each person their own code
 npm run beta -w @finken/api -- waves                                   # codes, places used and people joined, per wave
 npm run beta -w @finken/api -- revoke --wave 2                         # unused codes in wave 2 stop working
 npm run beta -w @finken/api -- feedback                                # feedback not looked at yet (--all for everything)
@@ -35,6 +36,14 @@ npm run beta -w @finken/api -- plan sana@example.com plus              # give so
 ```
 
 Codes are printed once. Send each to its person directly, never in a shared channel. A lost code can't be shown again, so make a new one.
+
+**Emailing codes.** With `--email`, Finken makes one single-use code per address and emails it from `MAIL_FROM`, through the same mail server as sign-in emails (`SMTP_URL`).
+- **The email** ("Your invitation to Finken") says how to join. Its link (`APP_URL/#invite=CODE`) fills the code in on "Enter your invite code", even after signing up and confirming the email.
+- **Privacy.** The code is after `#`, so it never reaches the server or its logs. The addresses are not stored.
+- **Options.** `--email` can be repeated, or take addresses separated by commas. `--days` and `--note` work as above.
+- **If an email can't be sent,** its code is printed, so you can pass it on yourself, and the command exits 1.
+
+On the server: `cd /srv/finken/current/apps/api && sudo -u finken /opt/node24/bin/node --env-file=/etc/finken/api.env dist/beta.js invite --wave 1 --email sana@example.com`.
 
 ## The plan
 

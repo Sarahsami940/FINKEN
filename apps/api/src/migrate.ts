@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config';
 import { connect, type Db } from './db';
+import { startedAs } from './runAs';
 
 const MIGRATIONS = fileURLToPath(new URL('../migrations/', import.meta.url));
 const NAME = /^\d{4}_[a-z0-9_]+\.sql$/;
@@ -46,7 +47,7 @@ async function sha256(text: string) {
 }
 
 // Run directly: npm run db:migrate
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (startedAs('migrate')) {
   const db = connect(loadConfig().DATABASE_URL);
   try {
     const ran = await migrate(db);

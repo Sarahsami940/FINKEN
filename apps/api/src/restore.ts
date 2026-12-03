@@ -10,11 +10,12 @@
  * only have fewer), that no account deleted since the backup has come back,
  * and that reconciliation finds nothing wrong. Exits 1 if not.
  */
-import { fileURLToPath } from 'node:url';
+
 import { COLLECTION_NAMES, COLLECTIONS } from './collections';
 import { loadConfig } from './config';
 import { connect, type Db } from './db';
 import { type ReconcileReport, reconcile } from './reconcile';
+import { startedAs } from './runAs';
 
 const TABLES = ['users', 'space_members', 'push_subscriptions', ...COLLECTION_NAMES.map((n) => COLLECTIONS[n].table)];
 
@@ -68,7 +69,7 @@ export async function checkRestore(restored: Db, source?: Db): Promise<RestoreCh
   return { ok: differences.length === 0, differences, restored: mine, reconciliation };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (startedAs('restore')) {
   const restored = connect(loadConfig().DATABASE_URL);
   const source = process.env.SOURCE_DATABASE_URL ? connect(process.env.SOURCE_DATABASE_URL) : undefined;
   try {

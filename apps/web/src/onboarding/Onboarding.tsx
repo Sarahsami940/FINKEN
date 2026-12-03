@@ -13,6 +13,7 @@ import { leaveFinken } from '../data/session';
 import { store } from '../data/store';
 import { AccountLoginForm, AccountRegisterForm, ForgotPasswordForm, ResetPasswordForm, useEmailConfirmation } from './AccountForms';
 import { LoginForm, PrototypeNotice, RegisterForm } from './AuthForms';
+import { forgetInvite, savedInvite } from './inviteLink';
 import { MoveData } from './MoveData';
 
 function Wordmark({ className }: { className?: string }) {
@@ -351,7 +352,8 @@ export function ConfirmEmailStep({ account }: { account: Account }) {
 /** Signed in while the beta is invite-only: the invite code comes first. */
 export function InviteStep({ account }: { account: Account }) {
   const { user } = useAppState();
-  const [code, setCode] = useState('');
+  // Filled in when the person came from the link in their invitation email.
+  const [code, setCode] = useState(savedInvite);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -361,7 +363,8 @@ export function InviteStep({ account }: { account: Account }) {
     setError(null);
     const joined = await account.joinBeta(code);
     setBusy(false);
-    if (!joined.ok) setError(joined.error);
+    if (joined.ok) forgetInvite();
+    else setError(joined.error);
   }
 
   return (

@@ -53,6 +53,17 @@ export const verifyEmail = (to: string, name: string, link: string): Email => ({
   text: `Hello${name ? ` ${name}` : ''},\n\nConfirm this is your email address for Finken by opening this link:\n\n${link}\n\nThe link works once, for 48 hours. If you did not create a Finken account, you can ignore this email.\n\nFinken`,
 });
 
+/** An invitation to the closed beta. The link opens Finken with the code filled in (after #, so it is never sent to the server). */
+export const inviteEmail = (to: string, code: string, appUrl: string, days?: number): Email => {
+  const link = `${appUrl.replace(/\/+$/, '')}/#invite=${encodeURIComponent(code)}`;
+  return {
+    to,
+    link,
+    subject: 'Your invitation to Finken',
+    text: `Hello,\n\nYou are invited to try Finken, a money app for you, your family and your business, in its closed beta.\n\nYour invite code: ${code}\n\nTo join:\n1. Open ${link}\n2. Create your account, or sign in if you have one.\n3. Enter the code when Finken asks for it. If you opened the link above, it is already filled in.\n\nThe code is for you alone and works once${days ? `, for ${days} days` : ''}.\n\nFinken`,
+  };
+};
+
 export const resetEmail = (to: string, link: string): Email => ({
   to,
   link,

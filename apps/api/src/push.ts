@@ -12,7 +12,6 @@
  * - A device the push service says is gone is forgotten; one that keeps
  *   failing is forgotten after five tries.
  */
-import { fileURLToPath } from 'node:url';
 import { zonedParts } from '@finken/domain/dates';
 import { dailyReminder, type Reminder } from '@finken/domain/reminders';
 import type { Obligation, Recurring, Transaction } from '@finken/domain/types';
@@ -21,6 +20,7 @@ import { z } from 'zod';
 import { loadConfig } from './config';
 import { connect, type Db } from './db';
 import { loadSpaces } from './records';
+import { startedAs } from './runAs';
 
 /** The hour, in each person's own time zone, from which the day's reminder may go. */
 export const REMINDER_HOUR = 9;
@@ -142,7 +142,7 @@ export async function sendReminders(db: Db, send: Sender, now: Date = new Date()
 }
 
 // Run directly, every hour: node dist/push.js
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (startedAs('push')) {
   const config = loadConfig();
   if (!config.VAPID_PUBLIC_KEY || !config.VAPID_PRIVATE_KEY || !config.VAPID_SUBJECT) {
     console.log(JSON.stringify({ msg: 'reminders', skipped: 'VAPID keys are not set' }));

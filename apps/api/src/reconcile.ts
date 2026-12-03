@@ -11,7 +11,6 @@
  * accounts were once backups no longer hold them.) Problems name records by id, never by their contents, so
  * the report is safe to log and to share with whoever investigates.
  */
-import { fileURLToPath } from 'node:url';
 import { totalBalance } from '@finken/domain/money';
 import type { Account, Transaction } from '@finken/domain/types';
 import { forgetOldDeletions } from './account';
@@ -20,6 +19,7 @@ import { COLLECTION_NAMES, COLLECTIONS, type CollectionName } from './collection
 import { loadConfig } from './config';
 import { connect, type Db } from './db';
 import { checkMoneyRules, LINKS, loadSpaces } from './records';
+import { startedAs } from './runAs';
 
 export interface Problem {
   spaceId: string;
@@ -98,7 +98,7 @@ export async function reconcile(db: Db, clock: () => Date = () => new Date()): P
 }
 
 // Run directly: npm run db:reconcile (nightly: node dist/reconcile.js). Exits 1 when anything is wrong.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (startedAs('reconcile')) {
   const db = connect(loadConfig().DATABASE_URL);
   try {
     const report = await reconcile(db);

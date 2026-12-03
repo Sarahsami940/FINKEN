@@ -127,3 +127,14 @@ test('an accountant reviews a business Space and fixes a category, and adds noth
   await owner.context.close();
   await accountant.context.close();
 });
+
+test('the link in an invitation email fills in the code after signing up', async ({ page }) => {
+  await page.goto(`${ACCOUNT_URL}/#invite=${INVITE_CODE}`);
+  // The code is kept on the device and taken out of the address.
+  await expect(page).toHaveURL(`${ACCOUNT_URL}/`);
+  await signUp(page, 'zara@example.com', 'Zara');
+  await expect(page.getByLabel('Invite code')).toHaveValue(INVITE_CODE);
+  await page.getByRole('button', { name: 'Join the beta' }).click();
+  await expect(page.getByRole('button', { name: 'Start using Finken' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('finken:invite'))).toBeNull();
+});

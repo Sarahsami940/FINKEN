@@ -22,6 +22,7 @@ import {
   runCommand,
 } from './beta';
 import type { Db } from './db';
+import type { Email } from './mail';
 import { migrate } from './migrate';
 import { testDb } from './testing';
 
@@ -266,5 +267,48 @@ describe('the launch gates', () => {
     expect(await runCommand(db, ['nonsense'], print)).toBe(1);
     expect(lines[0]).toMatch(/^Finken beta commands:/);
     await expect(runCommand(db, ['invite', '--count', '2'], print)).rejects.toThrow('The wave must be a whole number from 1.');
+  });
+
+  it('emails each person their own code, with a link that fills it in, and keeps no address', async () => {
+    const sent: Email[] = [];
+    const lines: string[] = [];
+    const mail = { mailer: { send: async (e: Email) => void sent.push(e) }, appUrl: 'https://finken.example.com/' };
+    const args = ['invite', '--wave', '41', '--days', '14', '--email', 'Sana@Example.com', '--email', 'ali@example.com, sana@example.com'];
+    expect(await runCommand(db, args, (l) => lines.push(l), mail)).toBe(0);
+    expect(sent.map((e) => e.to)).toEqual(['sana@example.com', 'ali@example.com']);
+    expect(lines).toEqual(['Sent sana@example.com a code.', 'Sent ali@example.com a code.', 'Wave 41: 2 invitations sent.']);
+    const codes = sent.map((e) => e.text.match(/Your invite code: (FNK-\S+)/)?.[1] ?? '');
+    expect(new Set(codes).size).toBe(2);
+    for (const [i, e] of sent.entries()) {
+      expect(e.subject).toBe('Your invitation to Finken');
+      expect(e.link).toBe(`https://finken.example.com/#invite=${codes[i]}`);
+      expect(e.text).toContain('works once, for 14 days');
+    }
+    // Each code lets one person in; no email address is stored with it.
+    const rows = await db.query<{ max_uses: number; note: string }>('select max_uses, note from beta_invites where wave = 41');
+    expect(rows).toEqual([
+      { max_uses: 1, note: '' },
+      { max_uses: 1, note: '' },
+    ]);
+    const sana = await auth('invited-sana');
+    expect((await join(sana, codes[0])).statusCode).toBe(200);
+    expect((await join(await auth('invited-other'), codes[0])).statusCode).toBe(400);
+  });
+
+  it('prints a code it could not email, and refuses what is not an address', async () => {
+    const lines: string[] = [];
+    const mail = {
+      mailer: {
+        send: async (e: Email) => {
+          if (e.to.startsWith('down')) throw new Error('mail server down');
+        },
+      },
+      appUrl: 'https://finken.example.com',
+    };
+    expect(await runCommand(db, ['invite', '--wave', '5', '--email', 'down@example.com,up@example.com'], (l) => lines.push(l), mail)).toBe(1);
+    expect(lines[0]).toMatch(/^Could not email down@example\.com\. Their code is FNK-[A-Z0-9]{4}-[A-Z0-9]{4}; pass it on yourself\.$/);
+    expect(lines.slice(1)).toEqual(['Sent up@example.com a code.', 'Wave 5: 1 invitation sent, 1 not sent.']);
+    await expect(runCommand(db, ['invite', '--wave', '5', '--email', 'not-an-address'], () => {}, mail)).rejects.toThrow('Not an email address: not-an-address');
+    await expect(runCommand(db, ['invite', '--wave', '5', '--email', 'a@example.com'], () => {})).rejects.toThrow('needs the mail settings');
   });
 });

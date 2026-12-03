@@ -2,8 +2,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { registerServiceWorker } from './data/pwa';
+import { takeInviteFromLink } from './onboarding/inviteLink';
 import './index.css';
 
+takeInviteFromLink();
 registerServiceWorker();
 
 createRoot(document.getElementById('root')!).render(
