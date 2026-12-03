@@ -132,7 +132,7 @@ test('the link in an invitation email fills in the code after signing up', async
   await page.goto(`${ACCOUNT_URL}/#invite=${INVITE_CODE}`);
   // The code is kept on the device and taken out of the address.
   await expect(page).toHaveURL(`${ACCOUNT_URL}/`);
-  await signUp(page, 'zara@example.com', 'Zara');
+  await signUp(page, 'invited-by-email@example.com', 'Mehwish');
   await expect(page.getByLabel('Invite code')).toHaveValue(INVITE_CODE);
   await page.getByRole('button', { name: 'Join the beta' }).click();
   await expect(page.getByRole('button', { name: 'Start using Finken' })).toBeVisible();
