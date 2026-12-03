@@ -164,7 +164,11 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
           secret: config.AUTH_SECRET,
           appUrl: config.APP_URL ?? 'http://localhost:5173',
           mailer: mail,
-          log: (message, err) => app.log.error({ err: { message: (err as Error)?.message } }, message),
+          // What failed, without the server's reply text, which can hold the email address.
+          log: (message, err) => {
+            const e = (err ?? {}) as { message?: string; code?: string; command?: string; responseCode?: number };
+            app.log.error({ err: { message: e.message, code: e.code, command: e.command, responseCode: e.responseCode } }, message);
+          },
         })
       : null;
   const check: Verifier = verify ?? (passwords ? (token) => passwords.readAccessToken(token) : makeVerifier(config as Config & { AUTH_MODE: 'oidc' | 'dev' }));
