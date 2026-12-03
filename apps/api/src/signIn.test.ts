@@ -353,11 +353,16 @@ describe('the closed beta: invite codes by email', () => {
     expect(invitation.link).toMatch(/^https:\/\/app\.finken\.test\/#invite=FNK-/);
     const code = decodeURIComponent(invitation.link.split('#invite=')[1]);
 
+    // Opening the invite screen sends nothing more: one was sent on sign-up.
+    const opened = await beta.inject({ method: 'POST', url: '/v1/beta/email-code', headers: auth, payload: { ifNeverSent: true } });
+    expect(opened.json()).toEqual({ sentTo: 'hina@example.com', sent: false });
+    expect(inbox.recent!().filter((e) => e.subject === 'Your invitation to Finken')).toHaveLength(1);
+
     // Lost it? Email me a code: allowed before joining, three times an hour.
     for (let i = 0; i < 3; i++) {
       const again = await beta.inject({ method: 'POST', url: '/v1/beta/email-code', headers: auth });
       expect(again.statusCode, again.body).toBe(202);
-      expect(again.json()).toEqual({ sentTo: 'hina@example.com' });
+      expect(again.json()).toEqual({ sentTo: 'hina@example.com', sent: true });
     }
     expect((await beta.inject({ method: 'POST', url: '/v1/beta/email-code', headers: auth })).statusCode).toBe(429);
 
@@ -375,5 +380,21 @@ describe('the closed beta: invite codes by email', () => {
     await new Promise((r) => setTimeout(r, 200));
     expect(inbox.recent!().map((e) => e.subject)).toEqual(['Confirm your email for Finken']);
     await open.close();
+  });
+
+  it('an account made before codes were emailed gets exactly one when the invite screen opens', async () => {
+    const inbox = logMailer(() => {});
+    const beta = buildApp({ db, config: { ...CONFIG, BETA_ACCESS: 'invite' }, mailer: inbox, limits: { register: { max: 100, windowMs: 60_000 } } });
+    const register = await beta.inject({ method: 'POST', url: '/v1/auth/register', payload: { email: 'early@example.com', password: PASSWORD } });
+    const auth = { authorization: `Bearer ${(register.json() as { accessToken: string }).accessToken}` };
+    await expect.poll(() => inbox.recent!().filter((e) => e.subject === 'Your invitation to Finken').length).toBe(1);
+    // As if this account had signed up before the update.
+    await db.query("update users set invite_emailed_at = null where email = 'early@example.com'");
+    const opened = () => beta.inject({ method: 'POST', url: '/v1/beta/email-code', headers: auth, payload: { ifNeverSent: true } });
+    const [a, b] = await Promise.all([opened(), opened()]);
+    expect([a.json().sent, b.json().sent].sort()).toEqual([false, true]);
+    expect(inbox.recent!().filter((e) => e.subject === 'Your invitation to Finken')).toHaveLength(2);
+    expect((await opened()).json()).toEqual({ sentTo: 'early@example.com', sent: false });
+    await beta.close();
   });
 });

@@ -3,8 +3,8 @@
  * category notes and goals linked to a category (§16), plans (§35 to §37)
  * and an accountant who reviews a business Space (§29).
  */
-import { type Browser, expect, test } from '@playwright/test';
-import { ACCOUNT_URL, enterAsGuest, expectAccessible, INVITE_CODE, LOCAL_URL, signUp } from './helpers';
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { ACCOUNT_URL, enterAsGuest, expectAccessible, INVITE_CODE, LOCAL_URL, signUp, TEST_PASSWORD } from './helpers';
 
 test('"Office lunch — Rs. 650?" saves it again for today in one tap, with undo', async ({ page }) => {
   await enterAsGuest(page);
@@ -165,3 +165,32 @@ test('"Email me a code" on the invite screen, and a Space invite sent by email',
   await expect(people.getByText('Emailed to sister@example.com.')).toBeVisible();
   await expect(people.locator('p.font-mono')).toHaveText(/^SPC-/);
 });
+
+test('/login and /signup are real addresses: refreshing stays, Back goes back, signing in moves on', async ({ page }) => {
+  await page.goto(`${ACCOUNT_URL}/login`);
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await expect(page).toHaveURL(`${ACCOUNT_URL}/signup`);
+  await page.goBack();
+  await expect(page).toHaveURL(`${ACCOUNT_URL}/login`);
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+
+  // A Space join link opened while signed out is opened again once signed in.
+  await page.goto(`${ACCOUNT_URL}/more/spaces?join=SPC-AAAA-BBBB`);
+  await page.getByRole('button', { name: 'Get Started' }).click();
+  await expect(page).toHaveURL(`${ACCOUNT_URL}/signup`);
+  await signUpForm(page, 'real-addresses@example.com', 'Sadia');
+  await expect(page.getByRole('heading', { name: 'Enter your invite code' })).toBeVisible();
+  await expect(page).toHaveURL(`${ACCOUNT_URL}/more/spaces?join=SPC-AAAA-BBBB`);
+  await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(2);
+});
+
+async function signUpForm(page: Page, email: string, name: string) {
+  await page.getByLabel('Your name').fill(name);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+  await page.getByLabel('Type the password again').fill(TEST_PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+}

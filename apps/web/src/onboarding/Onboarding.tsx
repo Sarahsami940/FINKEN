@@ -2,7 +2,7 @@ import { SPACE_TYPE_META } from '@finken/domain/defaults';
 import { CURRENCIES, DEFAULT_CURRENCY } from '@finken/domain/format';
 import type { SpaceType } from '@finken/domain/types';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui/Button';
 import { cn } from '../components/ui/cn';
 import { Field, Input, Select } from '../components/ui/Field';
@@ -15,6 +15,7 @@ import { AccountLoginForm, AccountRegisterForm, ForgotPasswordForm, ResetPasswor
 import { LoginForm, PrototypeNotice, RegisterForm } from './AuthForms';
 import { forgetInvite, savedInvite } from './inviteLink';
 import { MoveData } from './MoveData';
+import { type AuthStep, showStepAddress, stepFromPath } from './paths';
 
 function Wordmark({ className }: { className?: string }) {
   return (
@@ -247,7 +248,7 @@ export function FirstSpaceStep() {
   );
 }
 
-type Step = 'welcome' | 'register' | 'login' | 'guest' | 'forgot';
+type Step = AuthStep;
 
 /** With a sign-in provider: Finken's own page only explains, and the provider's page does the rest. */
 function ProviderSignIn({ account, signUp, onBack }: { account: Account; signUp: boolean; onBack: () => void }) {
@@ -369,6 +370,16 @@ export function InviteStep({ account }: { account: Account }) {
     else setError(result.error);
   }
 
+  // Accounts made before codes were emailed on sign-up: send theirs now, once, without a click.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    void account.emailInviteCode(true).then((result) => {
+      if (result.ok && result.sent) setSent(result.sentTo);
+    });
+  }, [account]);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -423,7 +434,11 @@ export function InviteStep({ account }: { account: Account }) {
         )}
       </div>
       <p className="mt-6 rounded-control bg-sunken px-3.5 py-3 text-[13px] leading-relaxed text-ink-2">
-        Your account is kept, and you can download or delete it from here at any time by signing in.
+        Signed in{user?.email ? ` as ${user.email}` : ''}. Not you?{' '}
+        <button type="button" onClick={() => void leaveFinken()} className="font-semibold text-accent-strong underline underline-offset-2">
+          Sign out
+        </button>
+        . Your account is kept, and you can download or delete it at any time.
       </p>
     </Frame>
   );
@@ -448,7 +463,17 @@ export function MoveDataStep({ account, onDone }: { account: Account; onDone: (c
 const START_STEP = takeStartStep();
 
 export function Onboarding() {
-  const [step, setStep] = useState<Step>(START_STEP ?? 'welcome');
+  const [step, setStepOnly] = useState<Step>(() => START_STEP ?? stepFromPath() ?? 'welcome');
+  // Each screen has its own address (/signup, /login, /forgot-password): refreshing stays, Back goes back.
+  const setStep = useCallback((next: Step) => {
+    showStepAddress(next);
+    setStepOnly(next);
+  }, []);
+  useEffect(() => {
+    const onBack = () => setStepOnly(stepFromPath() ?? 'welcome');
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
 

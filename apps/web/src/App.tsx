@@ -10,6 +10,7 @@ import { store } from './data/store';
 import { track } from './data/usage';
 import { useLocalSpaces } from './onboarding/MoveData';
 import { ConfirmEmailStep, FirstSpaceStep, InviteStep, MoveDataStep, Onboarding, ResetPasswordStep, SignInCallback } from './onboarding/Onboarding';
+import { leaveSignInAddress } from './onboarding/paths';
 import { HomePage } from './pages/HomePage';
 import { MoneyPage } from './pages/MoneyPages';
 import { MorePage, SpacesPage } from './pages/MorePages';
@@ -71,6 +72,8 @@ export function App() {
   if (account && !account.provider && window.location.pathname === '/auth/verify') return <ConfirmEmailStep account={account} />;
   // Nobody has entered yet: welcome, sign-up, login or guest.
   if (!user) return <Onboarding />;
+  // Signed in from /login or /signup: on to Home, or to the link that was opened.
+  leaveSignInAddress();
   // The closed beta: signed in, but the invite code comes before anything else.
   if (account && profile?.access === 'invite-needed') return <InviteStep account={account} />;
   // Signed in to an account, with data saved in this browser from before: offer to bring it in.

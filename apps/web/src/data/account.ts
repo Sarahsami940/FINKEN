@@ -373,9 +373,10 @@ export class Account {
   }
 
   /** Emails the signed-in person their own invite code (one was also sent when they signed up). */
-  async emailInviteCode(): Promise<{ ok: true; sentTo: string } | { ok: false; error: string }> {
+  async emailInviteCode(ifNeverSent = false): Promise<{ ok: true; sentTo: string; sent: boolean } | { ok: false; error: string }> {
     try {
-      return { ok: true, sentTo: (await this.api.request<{ sentTo: string }>('POST', '/v1/beta/email-code', {})).sentTo };
+      const res = await this.api.request<{ sentTo: string; sent: boolean }>('POST', '/v1/beta/email-code', ifNeverSent ? { ifNeverSent } : {});
+      return { ok: true, sentTo: res.sentTo, sent: res.sent };
     } catch (err) {
       return { ok: false, error: failure(err, OFFLINE) };
     }

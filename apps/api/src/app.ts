@@ -79,6 +79,7 @@ const MePatch = z.object({
   /** Whether usage may be counted (see beta.ts). */
   usage: z.boolean().optional(),
 });
+const EmailCode = z.object({ ifNeverSent: z.boolean().optional() });
 const Join = z.object({ code: z.string().trim().min(1, 'Enter your invite code.').max(40) });
 const Feedback = z.object({
   kind: z.enum(['problem', 'idea', 'praise'], 'Choose what kind of feedback this is.'),
@@ -169,14 +170,25 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
     const e = (err ?? {}) as { message?: string; code?: string; command?: string; responseCode?: number };
     app.log.error({ err: { message: e.message, code: e.code, command: e.command, responseCode: e.responseCode } }, message);
   };
-  /** Emails one person their own beta invite code. False when it could not be sent. */
-  const emailInvite = async (to: string) => {
+  /**
+   * Emails one person their own beta invite code, noted on their account. With firstOnly, it is
+   * claimed in the database first, so only one of two requests at the same moment sends it.
+   * 'sent', 'already' (firstOnly, and one was sent before) or 'failed'.
+   */
+  const emailInvite = async (to: string, firstOnly = false): Promise<'sent' | 'already' | 'failed'> => {
+    const claim = await db.query(
+      `update users set invite_emailed_at = now() where lower(email) = lower($1)${firstOnly ? ' and invite_emailed_at is null' : ''} returning invite_emailed_at`,
+      [to],
+    );
+    if (firstOnly && claim.length === 0) return 'already';
     try {
       await sendInvite(db, { mailer: mail, appUrl: config.APP_URL ?? 'http://localhost:5173' }, to, SELF_SERVE);
-      return true;
+      return 'sent';
     } catch (err) {
       logMailFailure('could not send an invite email', err);
-      return false;
+      // Not sent after all: the invite screen may try again.
+      if (firstOnly) await db.query('update users set invite_emailed_at = null where lower(email) = lower($1)', [to]).catch(() => {});
+      return 'failed';
     }
   };
   const passwords =
@@ -334,7 +346,7 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
       const details = Register.parse(req.body ?? {});
       const session = await passwords.register(details);
       // While the beta is invite-only, everyone who signs up is emailed their own code. Never holds up the sign-up.
-      if (access === 'invite') void emailInvite(details.email.trim().toLowerCase());
+      if (access === 'invite') void emailInvite(details.email.trim().toLowerCase(), true);
       return signedIn(reply.code(201), session);
     });
 
@@ -449,13 +461,20 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
       return meOf({ ...req.user, name: row.name, timeZone: row.time_zone, usage });
     });
 
-    /** Emails the signed-in person their own invite code: for a lost or never-received sign-up email. */
+    /**
+     * Emails the signed-in person their own invite code. With { ifNeverSent: true } (the invite screen
+     * opening) it sends only if this account was never emailed one: accounts made before codes were
+     * emailed get theirs without asking. Without it ("Email me a code"), it sends another.
+     */
     api.post('/v1/beta/email-code', async (req, reply) => {
       if (access === 'open' || req.user.joinedBeta) return reply.code(409).send({ error: 'You are already in.' });
       if (!req.user.email) return reply.code(400).send({ error: 'Your account has no email address to send a code to.' });
-      if (limited('inviteEmail', req.user.id, reply)) return reply;
-      if (!(await emailInvite(req.user.email))) return reply.code(503).send({ error: 'Finken could not send the email just now. Try again in a few minutes.' });
-      return reply.code(202).send({ sentTo: req.user.email });
+      const { ifNeverSent } = EmailCode.parse(req.body ?? {});
+      if (!ifNeverSent && limited('inviteEmail', req.user.id, reply)) return reply;
+      const result = await emailInvite(req.user.email, Boolean(ifNeverSent));
+      if (result === 'already') return reply.code(200).send({ sentTo: req.user.email, sent: false });
+      if (result === 'failed') return reply.code(503).send({ error: 'Finken could not send the email just now. Try again in a few minutes.' });
+      return reply.code(202).send({ sentTo: req.user.email, sent: true });
     });
 
     /** Joins the closed beta with an invite code. */
