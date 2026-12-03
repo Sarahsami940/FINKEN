@@ -8,6 +8,7 @@ import { buildApp } from './app';
 import { devToken } from './auth';
 import { COLLECTION_NAMES, type CollectionName } from './collections';
 import type { Db } from './db';
+import { logMailer } from './mail';
 import { migrate } from './migrate';
 import { testDb } from './testing';
 
@@ -298,5 +299,36 @@ describe('an accountant', () => {
     expect((await batch({ deletes: { transactions: [expense.id] } })).statusCode).toBe(403);
     expect((await batch({ puts: { categories: [{ ...other, name: 'Renamed' }] } })).statusCode).toBe(403);
     expect((await call(accountant, 'POST', `/v1/spaces/${spaceId}/invites`, { role: 'viewer' })).statusCode).toBe(404);
+  });
+});
+
+describe('emailing a Space invitation', () => {
+  it('emails the code and a join link when an address is given, and keeps the address nowhere', async () => {
+    const inbox = logMailer(() => {});
+    const mailing = buildApp({ db, config: { ...CONFIG, APP_URL: 'https://finken.example.com' }, mailer: inbox });
+    const owner = await person('mail-owner');
+    const { spaceId } = await businessSpace(owner);
+    const res = await mailing.inject({ method: 'POST', url: `/v1/spaces/${spaceId}/invites`, headers: owner.headers, payload: { role: 'viewer', email: ' Bilal@Example.com ' } });
+    expect(res.statusCode, res.body).toBe(201);
+    const made = res.json() as { code: string; emailed: boolean };
+    expect(made.emailed).toBe(true);
+    const [email] = inbox.recent!();
+    expect(email.to).toBe('bilal@example.com');
+    expect(email.subject).toBe('mail-owner shared a Space with you on Finken');
+    expect(email.link).toBe(`https://finken.example.com/more/spaces?join=${encodeURIComponent(made.code)}`);
+    expect(email.text).toContain(`Your code: ${made.code}`);
+    expect(email.text).toContain('so you can see it.');
+    // The code in the email lets that person in, once.
+    expect((await join(await person('bilal'), made.code)).statusCode).toBe(200);
+    const stored = JSON.stringify(await db.query('select * from space_invites where space_id = $1', [spaceId]));
+    expect(stored).not.toContain('bilal@example.com');
+
+    const bad = await mailing.inject({ method: 'POST', url: `/v1/spaces/${spaceId}/invites`, headers: owner.headers, payload: { role: 'viewer', email: 'not an address' } });
+    expect(bad.statusCode).toBe(400);
+    // An empty box is the same as no email: just a code to pass on.
+    const plain = await mailing.inject({ method: 'POST', url: `/v1/spaces/${spaceId}/invites`, headers: owner.headers, payload: { role: 'viewer', email: '' } });
+    expect(plain.statusCode).toBe(201);
+    expect(plain.json()).not.toHaveProperty('emailed');
+    await mailing.close();
   });
 });

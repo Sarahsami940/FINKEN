@@ -400,6 +400,16 @@ export interface InviteMail {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Codes emailed to people who signed up themselves, or asked for one on the invite screen. */
+export const SELF_SERVE = { wave: 1, days: 14, note: 'emailed on sign-up' };
+
+/** Makes one single-use code and emails it to one person. Returns the code. */
+export async function sendInvite(db: Db, mail: InviteMail, to: string, opts: { wave: number; days?: number; note?: string } = SELF_SERVE): Promise<string> {
+  const [code] = await createInvites(db, { wave: opts.wave, count: 1, uses: 1, days: opts.days, note: opts.note });
+  await mail.mailer.send(inviteEmail(to, code, mail.appUrl, opts.days));
+  return code;
+}
+
 /** One code per person, each sent in its own email. A code that could not be sent is printed, so it can be passed on by hand. */
 async function emailInvites(db: Db, emails: string[], opts: { wave: number; days?: number; note?: string }, mail: InviteMail, print: (line: string) => void) {
   const list = [

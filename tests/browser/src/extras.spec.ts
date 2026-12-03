@@ -138,3 +138,30 @@ test('the link in an invitation email fills in the code after signing up', async
   await expect(page.getByRole('button', { name: 'Start using Finken' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('finken:invite'))).toBeNull();
 });
+
+test('"Email me a code" on the invite screen, and a Space invite sent by email', async ({ page }) => {
+  await page.goto(ACCOUNT_URL);
+  await signUp(page, 'asks-for-a-code@example.com', 'Rabia');
+  await expect(page.getByRole('heading', { name: 'Enter your invite code' })).toBeVisible();
+  await expect(page.getByText('We emailed your invite code to asks-for-a-code@example.com')).toBeVisible();
+  await page.getByRole('button', { name: 'No email? Email me a code' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Sent. Look for' })).toContainText('asks-for-a-code@example.com');
+  await expectAccessible(page, 'Invite code');
+
+  await page.getByLabel('Invite code').fill(INVITE_CODE);
+  await page.getByRole('button', { name: 'Join the beta' }).click();
+  await page.getByRole('radio', { name: /Family/ }).click();
+  await page.getByRole('button', { name: 'Start using Finken' }).click();
+  await page.getByRole('button', { name: 'No thanks' }).click();
+
+  await page.goto(`${ACCOUNT_URL}/more/spaces`);
+  await page
+    .getByRole('button', { name: /^Share / })
+    .first()
+    .click();
+  const people = page.getByRole('dialog', { name: /^People in / });
+  await people.getByLabel('Their email (optional)').fill('sister@example.com');
+  await people.getByRole('button', { name: 'Email the invite' }).click();
+  await expect(people.getByText('Emailed to sister@example.com.')).toBeVisible();
+  await expect(people.locator('p.font-mono')).toHaveText(/^SPC-/);
+});

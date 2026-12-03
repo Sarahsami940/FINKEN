@@ -10,6 +10,7 @@ import { account, type SpaceInvite, type SpaceMember } from '../../data/account'
 import { store } from '../../data/store';
 import { Button, IconButton } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
+import { cn } from '../ui/cn';
 import { Field, Input, Select } from '../ui/Field';
 import { Badge } from '../ui/Misc';
 import { ConfirmDialog, Modal } from '../ui/Modal';
@@ -55,7 +56,8 @@ export function SpacePeopleDialog({ space, onClose }: { space: Space; onClose: (
   const [invites, setInvites] = useState<SpaceInvite[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [role, setRole] = useState<'editor' | 'accountant' | 'viewer'>('editor');
-  const [created, setCreated] = useState<(SpaceInvite & { code: string }) | null>(null);
+  const [email, setEmail] = useState('');
+  const [created, setCreated] = useState<(SpaceInvite & { code: string; emailed?: boolean; sentTo?: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<SpaceMember | null>(null);
   const owner = store.roleIn(space.id) === 'owner';
@@ -79,11 +81,13 @@ export function SpacePeopleDialog({ space, onClose }: { space: Space; onClose: (
     e.preventDefault();
     if (!account) return;
     setBusy(true);
-    const made = await account.invite(space.id, role);
+    const to = email.trim();
+    const made = await account.invite(space.id, role, to);
     setBusy(false);
     if (!made.ok) return setError(made.error);
     setError(null);
-    setCreated(made.value);
+    setCreated({ ...made.value, sentTo: to || undefined });
+    setEmail('');
     await load();
   }
 
@@ -172,8 +176,11 @@ export function SpacePeopleDialog({ space, onClose }: { space: Space; onClose: (
           <h3 id="invite-heading" className="text-sm font-bold text-ink">
             Invite someone
           </h3>
-          <p className="mt-0.5 text-[13px] text-ink-3">Each invite is for one person and works for 7 days. Send it to them directly.</p>
-          <form onSubmit={makeInvite} className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <p className="mt-0.5 text-[13px] text-ink-3">Each invite is for one person and works for 7 days. Add their email and Finken sends it, or pass the code on yourself.</p>
+          <form onSubmit={makeInvite} className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+            <Field label="Their email (optional)" hint="Finken emails them the code and a link. The address isn't kept." className="sm:basis-full">
+              {(id) => <Input id={id} type="email" autoComplete="off" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />}
+            </Field>
             <Field label="They will be able to" hint={ROLE_HELP[role]} className="flex-1">
               {(id) => (
                 <Select id={id} value={role} onChange={(e) => setRole(e.target.value as 'editor' | 'accountant' | 'viewer')}>
@@ -184,11 +191,16 @@ export function SpacePeopleDialog({ space, onClose }: { space: Space; onClose: (
               )}
             </Field>
             <Button type="submit" variant="primary" disabled={busy} className="sm:mb-6">
-              {busy ? 'Making…' : 'Make an invite'}
+              {busy ? 'Making…' : email.trim() ? 'Email the invite' : 'Make an invite'}
             </Button>
           </form>
           {created && (
             <div role="status" className="mt-2 rounded-control border border-accent/30 bg-accent-soft/40 p-3.5">
+              {created.sentTo && (
+                <p className={cn('mb-1.5 text-[13px] font-semibold', created.emailed ? 'text-positive' : 'text-negative')}>
+                  {created.emailed ? `Emailed to ${created.sentTo}.` : `Finken couldn't email ${created.sentTo}. Send them the code below yourself.`}
+                </p>
+              )}
               <p className="text-[13px] text-ink-2">
                 Invite for someone who {created.role === 'editor' ? 'can edit' : created.role === 'accountant' ? 'reviews as an accountant' : 'can view'}, until{' '}
                 {day(created.expiresAt)}. This code is shown only now:

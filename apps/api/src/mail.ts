@@ -64,6 +64,30 @@ export const inviteEmail = (to: string, code: string, appUrl: string, days?: num
   };
 };
 
+const SPACE_ROLE_TEXT = { editor: 'add and change its records', accountant: 'review it as its accountant', viewer: 'see it' } as const;
+
+/** An invitation to someone else's Space. The link opens Finken's join screen with the code filled in. */
+export const spaceInviteEmail = (to: string, invite: { from: string; space: string; role: keyof typeof SPACE_ROLE_TEXT; code: string; appUrl: string; days: number }): Email => {
+  const link = `${invite.appUrl.replace(/\/+$/, '')}/more/spaces?join=${encodeURIComponent(invite.code)}`;
+  return {
+    to,
+    link,
+    subject: `${invite.from} shared a Space with you on Finken`,
+    text: `Hello,
+
+${invite.from} invited you to the Space "${invite.space}" on Finken, so you can ${SPACE_ROLE_TEXT[invite.role]}.
+
+Your code: ${invite.code}
+
+To join, open ${link}
+Sign in, or create a Finken account first if you do not have one, and the code is filled in for you.
+
+The code works once, for ${invite.days} days. If you were not expecting this, you can ignore it.
+
+Finken`,
+  };
+};
+
 export const resetEmail = (to: string, link: string): Email => ({
   to,
   link,

@@ -146,6 +146,12 @@ A Space can be shared: a business with staff and an accountant, or a family. Eac
 | Editor ("can edit") | Add and change every kind of record, and rename the Space. Not delete it, and not manage people. |
 | Viewer ("can view") | See every record and report. Nothing else: every save is refused (`403`). |
 
+**Inviting.** The owner calls `POST /v1/spaces/:spaceId/invites` with `{ role }`. The answer holds a single-use `SPC-` code that lasts 7 days.
+- **By email:** add `email` to the request and Finken emails that person the code, with a link (`APP_URL/more/spaces?join=CODE`) that fills it in.
+- The answer then also says `emailed: true` or `false`. If the email couldn't be sent, the code is still made, so the owner can pass it on themselves.
+- The address is not stored.
+- An owner can send up to 20 invitation emails an hour.
+
 **Joining** gives every record in the Space a new change number, so the new member's devices receive the Space's whole history through the ordinary change feed, however far they had already synced. Every page of `GET /v1/changes` also carries `memberships` (each Space and the person's role). Devices use it to show who may do what, and to remove a Space someone has left or been removed from, along with its records.
 
 ## Permissions

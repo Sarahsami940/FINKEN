@@ -5,16 +5,16 @@ import Fastify, { type FastifyReply, type FastifyRequest, type FastifyServerOpti
 import { z } from 'zod';
 import { deleteAccount, exportAccount } from './account';
 import { type AuthUser, devToken, makeVerifier, userFor, type Verifier } from './auth';
-import { type BetaAccess, betaAccess, countError, joinBeta, markSeen, recordUsage, saveFeedback, setUsageConsent } from './beta';
+import { type BetaAccess, betaAccess, countError, joinBeta, markSeen, recordUsage, SELF_SERVE, saveFeedback, sendInvite, setUsageConsent } from './beta';
 import { isCollection } from './collections';
 import type { Config } from './config';
 import type { Db } from './db';
-import { logMailer, type Mailer, smtpMailer } from './mail';
+import { logMailer, type Mailer, smtpMailer, spaceInviteEmail } from './mail';
 import { Metrics } from './metrics';
 import { allowedEndpoint, PUSH_HOSTS, removeSubscription, Subscription, saveSubscription } from './push';
 import { applyBatch, BatchError, changesSince, constraintMessage, getRecords, listRecords } from './records';
 import { type Limit, overLimit, RateLimiter, replySerializer, requestSerializer, routeOf, securityHeaders } from './security';
-import { cancelInvite, changeRole, createInvite, joinSpace, listInvites, listMembers, membershipList, removeMember, SharingError } from './sharing';
+import { cancelInvite, changeRole, createInvite, INVITE_DAYS, joinSpace, listInvites, listMembers, membershipList, removeMember, SharingError } from './sharing';
 import { SignInError, SignInService } from './signIn';
 
 export interface AppDeps {
@@ -61,6 +61,8 @@ type LimitName =
   | 'spaceJoin'
   | 'login'
   | 'register'
+  | 'inviteEmail'
+  | 'spaceInviteEmail'
   | 'forgot'
   | 'refresh'
   | 'emailLink';
@@ -84,7 +86,11 @@ const Feedback = z.object({
   screen: z.string().max(60).optional(),
   release: z.string().max(40).optional(),
 });
-const InviteRole = z.object({ role: z.enum(['editor', 'accountant', 'viewer'], 'Choose whether they can edit, review as an accountant, or only view.') });
+const InviteRole = z.object({
+  role: z.enum(['editor', 'accountant', 'viewer'], 'Choose whether they can edit, review as an accountant, or only view.'),
+  /** Optional: Finken emails them the code. The address is not stored. */
+  email: z.preprocess((v) => (typeof v === 'string' ? v.trim() || undefined : v), z.email('That does not look like an email address.').max(254).optional()),
+});
 const SpaceCode = z.object({ code: z.string().trim().min(1, 'Enter the invite code.').max(40) });
 const Usage = z.object({ events: z.array(z.object({ name: z.string().max(40), n: z.number().int().min(1).max(1000) })).max(100) });
 
@@ -95,6 +101,7 @@ const WITHOUT_INVITE = new Set([
   'DELETE /v1/me',
   'GET /v1/export',
   'POST /v1/beta/join',
+  'POST /v1/beta/email-code',
   'POST /v1/feedback',
   'POST /v1/client-errors',
   'DELETE /v1/push/subscriptions',
@@ -157,6 +164,21 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
     (config.SMTP_URL
       ? smtpMailer(config.SMTP_URL, config.MAIL_FROM ?? 'Finken <no-reply@localhost>')
       : logMailer(config.NODE_ENV === 'test' ? () => {} : (line) => console.log(line)));
+  /** What failed when an email could not be sent, without the server's reply text, which can hold the address. */
+  const logMailFailure = (message: string, err: unknown) => {
+    const e = (err ?? {}) as { message?: string; code?: string; command?: string; responseCode?: number };
+    app.log.error({ err: { message: e.message, code: e.code, command: e.command, responseCode: e.responseCode } }, message);
+  };
+  /** Emails one person their own beta invite code. False when it could not be sent. */
+  const emailInvite = async (to: string) => {
+    try {
+      await sendInvite(db, { mailer: mail, appUrl: config.APP_URL ?? 'http://localhost:5173' }, to, SELF_SERVE);
+      return true;
+    } catch (err) {
+      logMailFailure('could not send an invite email', err);
+      return false;
+    }
+  };
   const passwords =
     config.AUTH_MODE === 'password' && config.AUTH_SECRET
       ? new SignInService({
@@ -164,11 +186,7 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
           secret: config.AUTH_SECRET,
           appUrl: config.APP_URL ?? 'http://localhost:5173',
           mailer: mail,
-          // What failed, without the server's reply text, which can hold the email address.
-          log: (message, err) => {
-            const e = (err ?? {}) as { message?: string; code?: string; command?: string; responseCode?: number };
-            app.log.error({ err: { message: e.message, code: e.code, command: e.command, responseCode: e.responseCode } }, message);
-          },
+          log: logMailFailure,
         })
       : null;
   const check: Verifier = verify ?? (passwords ? (token) => passwords.readAccessToken(token) : makeVerifier(config as Config & { AUTH_MODE: 'oidc' | 'dev' }));
@@ -217,6 +235,10 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
     // Finken's own sign-in, per address (each account also waits after 5 wrong passwords).
     login: budget('login', { max: 30, windowMs: 10 * MINUTE }),
     register: budget('register', { max: 10, windowMs: 60 * MINUTE }),
+    // "Email me a code": enough for a lost email, too few to flood an inbox.
+    inviteEmail: budget('inviteEmail', { max: 3, windowMs: 60 * MINUTE }),
+    // Space invitations by email, per owner: a family's worth, not a mailing list.
+    spaceInviteEmail: budget('spaceInviteEmail', { max: 20, windowMs: 60 * MINUTE }),
     forgot: budget('forgot', { max: 5, windowMs: 60 * MINUTE }),
     refresh: budget('refresh', { max: 120, windowMs: MINUTE }),
     emailLink: budget('emailLink', { max: 30, windowMs: 60 * MINUTE }),
@@ -309,7 +331,11 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
 
     app.post('/v1/auth/register', async (req, reply) => {
       if (limited('register', req.ip, reply)) return reply;
-      return signedIn(reply.code(201), await passwords.register(Register.parse(req.body ?? {})));
+      const details = Register.parse(req.body ?? {});
+      const session = await passwords.register(details);
+      // While the beta is invite-only, everyone who signs up is emailed their own code. Never holds up the sign-up.
+      if (access === 'invite') void emailInvite(details.email.trim().toLowerCase());
+      return signedIn(reply.code(201), session);
     });
 
     app.post('/v1/auth/login', async (req, reply) => {
@@ -421,6 +447,15 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
       if (patch.usage !== undefined) await setUsageConsent(db, req.user.id, patch.usage);
       const usage = patch.usage === undefined ? req.user.usage : patch.usage ? 'yes' : 'no';
       return meOf({ ...req.user, name: row.name, timeZone: row.time_zone, usage });
+    });
+
+    /** Emails the signed-in person their own invite code: for a lost or never-received sign-up email. */
+    api.post('/v1/beta/email-code', async (req, reply) => {
+      if (access === 'open' || req.user.joinedBeta) return reply.code(409).send({ error: 'You are already in.' });
+      if (!req.user.email) return reply.code(400).send({ error: 'Your account has no email address to send a code to.' });
+      if (limited('inviteEmail', req.user.id, reply)) return reply;
+      if (!(await emailInvite(req.user.email))) return reply.code(503).send({ error: 'Finken could not send the email just now. Try again in a few minutes.' });
+      return reply.code(202).send({ sentTo: req.user.email });
     });
 
     /** Joins the closed beta with an invite code. */
@@ -542,10 +577,28 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
 
     /** The owner invites one person, as an editor or a viewer. */
     api.post<SpaceParams>('/v1/spaces/:spaceId/invites', async (req, reply) => {
-      const { role } = InviteRole.parse(req.body ?? {});
+      const { role, email } = InviteRole.parse(req.body ?? {});
       const feature = role === 'accountant' ? 'accountant' : 'sharing';
       if (!planAllows(req.user.plan, feature, config.PLANS === 'on')) return reply.code(403).send({ error: planMessage(feature) });
-      return reply.code(201).send(await createInvite(db, req.params.spaceId, req.user.id, role));
+      if (email && limited('spaceInviteEmail', req.user.id, reply)) return reply;
+      const invite = await createInvite(db, req.params.spaceId, req.user.id, role);
+      if (!email) return reply.code(201).send(invite);
+      const [space] = await db.query<{ name: string }>('select name from spaces where id = $1', [req.params.spaceId]);
+      const message = spaceInviteEmail(email.trim().toLowerCase(), {
+        from: req.user.name?.trim() || 'Someone',
+        space: space?.name ?? 'a Space',
+        role,
+        code: invite.code,
+        appUrl: config.APP_URL ?? 'http://localhost:5173',
+        days: INVITE_DAYS,
+      });
+      try {
+        await mail.send(message);
+        return reply.code(201).send({ ...invite, emailed: true });
+      } catch (err) {
+        logMailFailure('could not send a Space invite email', err);
+        return reply.code(201).send({ ...invite, emailed: false });
+      }
     });
 
     api.get<SpaceParams>('/v1/spaces/:spaceId/invites', async (req) => ({ invites: await listInvites(db, req.params.spaceId, req.user.id) }));

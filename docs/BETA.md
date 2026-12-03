@@ -37,6 +37,10 @@ npm run beta -w @finken/api -- plan sana@example.com plus              # give so
 
 Codes are printed once. Send each to its person directly, never in a shared channel. A lost code can't be shown again, so make a new one.
 
+**Codes for people who sign up themselves.** While the beta is invite-only, everyone who creates an account is emailed their own single-use code straight away ("Your invitation to Finken", wave 1, 14 days).
+- The invite screen has **"No email? Email me a code"**, which sends another, up to 3 times an hour.
+- Since anyone who signs up gets a code, this works like an open beta with one extra step. `BETA_ACCESS=open` removes the step altogether.
+
 **Emailing codes.** With `--email`, Finken makes one single-use code per address and emails it from `MAIL_FROM`, through the same mail server as sign-in emails (`SMTP_URL`).
 - **The email** ("Your invitation to Finken") says how to join. Its link (`APP_URL/#invite=CODE`) fills the code in on "Enter your invite code", even after signing up and confirming the email.
 - **Privacy.** The code is after `#`, so it never reaches the server or its logs. The addresses are not stored.

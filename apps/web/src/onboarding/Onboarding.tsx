@@ -285,7 +285,7 @@ function ProviderSignIn({ account, signUp, onBack }: { account: Account; signUp:
 }
 
 /** Back from the provider's page at /auth/callback: finishes signing in, then opens Finken. */
-export function SignInCallback({ account }: { account: Account }) {
+export function SignInCallback({ account, onSignedIn }: { account: Account; onSignedIn: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
 
@@ -299,8 +299,9 @@ export function SignInCallback({ account }: { account: Account }) {
       const result = done.ok ? await store.signInWithProvider() : done;
       if (!result.ok) return setError(result.error);
       account.start();
+      onSignedIn();
     })();
-  }, [account]);
+  }, [account, onSignedIn]);
 
   return (
     <Frame>
@@ -356,6 +357,17 @@ export function InviteStep({ account }: { account: Account }) {
   const [code, setCode] = useState(savedInvite);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
+
+  async function emailMeACode() {
+    setSending(true);
+    setError(null);
+    const result = await account.emailInviteCode();
+    setSending(false);
+    if (result.ok) setSent(result.sentTo);
+    else setError(result.error);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -371,7 +383,7 @@ export function InviteStep({ account }: { account: Account }) {
     <Frame onBack={() => void leaveFinken()} backLabel="Sign out">
       <Heading
         title="Enter your invite code"
-        subtitle={`Finken is in a closed beta. You are signed in${user?.email ? ` as ${user.email}` : ''}; enter the code from your invitation to start.`}
+        subtitle={`Finken is in a closed beta. We emailed your invite code${user?.email ? ` to ${user.email}` : ''}. Enter it here, or open the link in that email.`}
       />
       <form onSubmit={submit} noValidate className="space-y-4">
         <Field label="Invite code" hint="It looks like FNK-7KQM-2XHD. Capitals and dashes do not matter.">
@@ -399,8 +411,19 @@ export function InviteStep({ account }: { account: Account }) {
           {busy ? 'Checking…' : 'Join the beta'}
         </Button>
       </form>
+      <div className="mt-4 text-center">
+        {sent ? (
+          <p role="status" className="text-sm font-semibold text-positive">
+            Sent. Look for “Your invitation to Finken” at {sent}, and check spam too.
+          </p>
+        ) : (
+          <Button variant="ghost" onClick={() => void emailMeACode()} disabled={sending}>
+            {sending ? 'Sending…' : 'No email? Email me a code'}
+          </Button>
+        )}
+      </div>
       <p className="mt-6 rounded-control bg-sunken px-3.5 py-3 text-[13px] leading-relaxed text-ink-2">
-        No code yet? Places open in small groups so every problem can be fixed quickly. Your account is kept, and you can download or delete it from here at any time by signing in.
+        Your account is kept, and you can download or delete it from here at any time by signing in.
       </p>
     </Frame>
   );

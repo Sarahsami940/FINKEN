@@ -14,7 +14,7 @@ async function signInOnly(page: Page, email: string) {
 test('the invite code comes first; a wrong one is explained; the right one lets you in', async ({ page }) => {
   await signInOnly(page, 'noor@example.com');
   await expect(page.getByRole('heading', { name: 'Enter your invite code' })).toBeVisible();
-  await expect(page.getByText('You are signed in as noor@example.com')).toBeVisible();
+  await expect(page.getByText('We emailed your invite code to noor@example.com')).toBeVisible();
   await expectAccessible(page, 'Invite code');
 
   await page.getByLabel('Invite code').fill('FNK-NOPE-NOPE');

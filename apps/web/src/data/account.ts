@@ -372,6 +372,15 @@ export class Account {
     }
   }
 
+  /** Emails the signed-in person their own invite code (one was also sent when they signed up). */
+  async emailInviteCode(): Promise<{ ok: true; sentTo: string } | { ok: false; error: string }> {
+    try {
+      return { ok: true, sentTo: (await this.api.request<{ sentTo: string }>('POST', '/v1/beta/email-code', {})).sentTo };
+    } catch (err) {
+      return { ok: false, error: failure(err, OFFLINE) };
+    }
+  }
+
   /** Says yes or no to sharing usage. Saying no also removes what was counted before. */
   async setUsage(yes: boolean): Promise<void> {
     this.setProfile(await this.api.request<Me>('PATCH', '/v1/me', { usage: yes }));
@@ -396,9 +405,14 @@ export class Account {
     return this.share(async () => (await this.api.request<{ invites: SpaceInvite[] }>('GET', `/v1/spaces/${encodeURIComponent(spaceId)}/invites`)).invites);
   }
 
-  /** A one-person invite. Its code is shown once. */
-  invite(spaceId: ID, role: 'editor' | 'accountant' | 'viewer') {
-    return this.share(() => this.api.request<SpaceInvite & { code: string }>('POST', `/v1/spaces/${encodeURIComponent(spaceId)}/invites`, { role }));
+  /** A one-person invite. Its code is shown once. With an email, Finken also emails it to them. */
+  invite(spaceId: ID, role: 'editor' | 'accountant' | 'viewer', email?: string) {
+    return this.share(() =>
+      this.api.request<SpaceInvite & { code: string; emailed?: boolean }>('POST', `/v1/spaces/${encodeURIComponent(spaceId)}/invites`, {
+        role,
+        ...(email?.trim() ? { email: email.trim() } : {}),
+      }),
+    );
   }
 
   cancelInvite(spaceId: ID, inviteId: number) {

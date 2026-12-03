@@ -51,6 +51,9 @@ export function App() {
 
   const local = useLocalSpaces(account);
   const [moveClosed, setMoveClosed] = useState(false);
+  // Decided once on opening: the callback screen tidies the address to / straight away,
+  // and must stay (showing any error) until signing in has finished.
+  const [backFromProvider, setBackFromProvider] = useState(() => window.location.pathname === '/auth/callback');
 
   useEffect(() => {
     void store.init().then(() => {
@@ -62,7 +65,7 @@ export function App() {
 
   if (!ready || !local.spaces) return <Loading />;
   // Back from the sign-in provider's page.
-  if (account?.provider && window.location.pathname === '/auth/callback') return <SignInCallback account={account} />;
+  if (account?.provider && backFromProvider) return <SignInCallback account={account} onSignedIn={() => setBackFromProvider(false)} />;
   // Links from Finken's emails: setting a new password, and confirming the address.
   if (account && !account.provider && window.location.pathname === '/auth/reset') return <ResetPasswordStep account={account} />;
   if (account && !account.provider && window.location.pathname === '/auth/verify') return <ConfirmEmailStep account={account} />;

@@ -336,3 +336,44 @@ describe('settings', () => {
     await live.close();
   });
 });
+
+describe('the closed beta: invite codes by email', () => {
+  it('emails everyone who signs up their own code, and again when they ask, a few times an hour', async () => {
+    const inbox = logMailer(() => {});
+    const beta = buildApp({ db, config: { ...CONFIG, BETA_ACCESS: 'invite' }, mailer: inbox, limits: { register: { max: 100, windowMs: 60_000 } } });
+    const register = await beta.inject({ method: 'POST', url: '/v1/auth/register', payload: { email: ' Hina@Example.com ', password: PASSWORD, name: 'Hina' } });
+    expect(register.statusCode, register.body).toBe(201);
+    const token = (register.json() as { accessToken: string }).accessToken;
+    const auth = { authorization: `Bearer ${token}` };
+
+    // Sent without holding up the sign-up.
+    await expect.poll(() => inbox.recent!().filter((e) => e.subject === 'Your invitation to Finken').length).toBe(1);
+    const invitation = inbox.recent!().find((e) => e.subject === 'Your invitation to Finken')!;
+    expect(invitation.to).toBe('hina@example.com');
+    expect(invitation.link).toMatch(/^https:\/\/app\.finken\.test\/#invite=FNK-/);
+    const code = decodeURIComponent(invitation.link.split('#invite=')[1]);
+
+    // Lost it? Email me a code: allowed before joining, three times an hour.
+    for (let i = 0; i < 3; i++) {
+      const again = await beta.inject({ method: 'POST', url: '/v1/beta/email-code', headers: auth });
+      expect(again.statusCode, again.body).toBe(202);
+      expect(again.json()).toEqual({ sentTo: 'hina@example.com' });
+    }
+    expect((await beta.inject({ method: 'POST', url: '/v1/beta/email-code', headers: auth })).statusCode).toBe(429);
+
+    // The emailed code lets them in; after that there is nothing more to send.
+    expect((await beta.inject({ method: 'POST', url: '/v1/beta/join', headers: auth, payload: { code } })).statusCode).toBe(200);
+    const after = await beta.inject({ method: 'GET', url: '/v1/me', headers: auth });
+    expect(after.json()).toMatchObject({ access: 'member' });
+    await beta.close();
+  });
+
+  it('sends no code when the beta is open', async () => {
+    const inbox = logMailer(() => {});
+    const open = buildApp({ db, config: { ...CONFIG, BETA_ACCESS: 'open' }, mailer: inbox, limits: { register: { max: 100, windowMs: 60_000 } } });
+    expect((await open.inject({ method: 'POST', url: '/v1/auth/register', payload: { email: 'open@example.com', password: PASSWORD } })).statusCode).toBe(201);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(inbox.recent!().map((e) => e.subject)).toEqual(['Confirm your email for Finken']);
+    await open.close();
+  });
+});
