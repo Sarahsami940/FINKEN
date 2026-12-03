@@ -14,7 +14,7 @@ What Finken uses on the server: one Node.js process for the API (capped at 400 M
 
 1. **The address.** At your domain's DNS, add an `A` record for `finken.example.com` pointing to the instance's **static** IP. In Lightsail, Networking → attach a static IP if the instance has none.
 2. **Port 4000 must be free.** On the server, `sudo ss -ltnp | grep ':4000'` should print nothing. If something uses it, pick another port and use it everywhere `4000` appears below.
-3. **Email (Amazon SES).** Finken sends "confirm your email" and "set a new password" emails. It won't start in production without a mail server.
+3. **Email.** Any SMTP service works. For Zoho ZeptoMail, make a Mail Agent and use `smtps://emailapikey:TOKEN@smtp.zeptomail.in:465` (or `.com`) as `SMTP_URL`. The steps below are for **Amazon SES**. Finken sends "confirm your email" and "set a new password" emails. It won't start in production without a mail server.
    1. In the SES console, verify your domain. Use the same AWS region as Lightsail if SES is offered there.
    2. Create SMTP credentials: SES → SMTP settings → Create SMTP credentials. Keep the username and password for step 3.
    3. **SES starts in a "sandbox"**, where it only sends to addresses you've verified. Request production access (SES → Account dashboard) before inviting beta testers; approval usually takes a day.
@@ -47,15 +47,24 @@ Check that your other app's database doesn't let every user in: `\l` lists the d
 
 ## 3. The server (once)
 
+Finken needs Node.js 24. If the server's own `node` is an older version that another app uses (check with `node -v`, and `pm2 ls` if you use pm2), don't upgrade it: put Node 24 in its own folder, which only Finken uses.
+
 ```bash
-# Node.js 24
-curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
-sudo apt-get install -y nodejs
-node -v   # v24.x
+# Node.js 24 in /opt/node24, checked against Node's published checksum
+cd /tmp
+V=v24.11.1
+curl -fsSLO https://nodejs.org/dist/$V/node-$V-linux-x64.tar.xz
+curl -fsSL https://nodejs.org/dist/$V/SHASUMS256.txt | grep " node-$V-linux-x64.tar.xz\$" | sha256sum -c -
+sudo mkdir -p /opt/node24
+sudo tar -xJf node-$V-linux-x64.tar.xz -C /opt/node24 --strip-components=1
+rm node-$V-linux-x64.tar.xz
+/opt/node24/bin/node -v   # v24.11.1
 
 # A Linux user for Finken alone, with no shell and no password
 sudo adduser --system --group --home /srv/finken --shell /usr/sbin/nologin finken
 sudo mkdir -p /srv/finken/releases /etc/finken
+# nginx serves the web app from here, so these folders must be readable; the secrets stay in /etc/finken.
+sudo chmod 755 /srv/finken /srv/finken/releases
 ```
 
 **Settings.** Make the secret with `openssl rand -base64 48`, then:
@@ -102,7 +111,7 @@ User=finken
 Group=finken
 WorkingDirectory=/srv/finken/current/apps/api
 EnvironmentFile=/etc/finken/api.env
-ExecStart=/usr/bin/node dist/server.js
+ExecStart=/opt/node24/bin/node dist/server.js
 Restart=always
 RestartSec=3
 # A problem in Finken can't take memory from your other app.
@@ -143,14 +152,15 @@ scp -i path\to\LightsailKey.pem release\finken-<commit>.tar.gz ubuntu@SERVER_IP:
 ```bash
 R=<commit>
 sudo mkdir -p /srv/finken/releases/$R
-sudo tar -xzf /tmp/finken-$R.tar.gz -C /srv/finken/releases/$R
+# --no-same-permissions: a release packed on Windows can carry world-writable permissions.
+sudo tar --no-same-permissions -xzf /tmp/finken-$R.tar.gz -C /srv/finken/releases/$R
 cd /srv/finken/releases/$R
-sudo npm ci -w @finken/api --omit=dev --ignore-scripts
+sudo env PATH=/opt/node24/bin:$PATH npm ci -w @finken/api --omit=dev --ignore-scripts
 sudo chown -R root:finken /srv/finken/releases/$R
 
 # Database changes first. They only ever add, so the running version keeps working.
 cd apps/api
-sudo -u finken node --env-file=/etc/finken/api.env dist/migrate.js
+sudo -u finken /opt/node24/bin/node --env-file=/etc/finken/api.env dist/migrate.js
 
 # Switch to the new version and restart
 sudo ln -sfn /srv/finken/releases/$R /srv/finken/current
@@ -164,14 +174,46 @@ If it doesn't start, `sudo journalctl -u finken-api -n 50` shows why. When a set
 
 Keep the last 3 releases and delete older folders.
 
-## 5. nginx (once)
+## 5. nginx and https (once)
 
-Run `sudo nano /etc/nginx/sites-available/finken`:
+Finken gets its own file in `/etc/nginx/conf.d/`, next to any other sites, and its own Let's Encrypt certificate. These steps get the certificate through a shared challenge folder (`/var/www/certbot`), which works next to other sites without changing them. If your server already gets certificates some other way, use that way.
 
-```nginx
+**First, plain http only, so Let's Encrypt can check the address:**
+
+```bash
+sudo mkdir -p /var/www/certbot
+sudo tee /etc/nginx/conf.d/finken.conf >/dev/null <<'EOF'
 server {
     listen 80;
     server_name finken.example.com;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://$host$request_uri; }
+}
+EOF
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot certonly --webroot -w /var/www/certbot -d finken.example.com
+```
+
+The certificate lands in `/etc/letsencrypt/live/finken.example.com/`. certbot renews it on its own. Make sure a deploy hook in `/etc/letsencrypt/renewal-hooks/deploy/` reloads nginx afterwards (`systemctl reload nginx`).
+
+**Then the whole site, once the first release is in place:**
+
+```bash
+sudo tee /etc/nginx/conf.d/finken.conf >/dev/null <<'EOF'
+server {
+    listen 80;
+    server_name finken.example.com;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl http2;
+    server_name finken.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/finken.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/finken.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
 
     root /srv/finken/current/apps/web/dist;
     index index.html;
@@ -202,33 +244,27 @@ server {
     }
     location / {
         add_header Cache-Control "no-cache";
-        add_header X-Content-Type-Options "nosniff";
-        add_header Referrer-Policy "no-referrer";
-        add_header X-Frame-Options "DENY";
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header X-Frame-Options "DENY" always;
         try_files $uri $uri/ /index.html;
     }
 }
-```
-
-```bash
-sudo ln -s /etc/nginx/sites-available/finken /etc/nginx/sites-enabled/finken
+EOF
 sudo nginx -t && sudo systemctl reload nginx
-
-# https, from Let's Encrypt. This also renews itself.
-sudo apt-get install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d finken.example.com --redirect
 ```
 
-Finken needs https: its sign-in cookie is only sent over https in production.
+`nginx -t` checks every site's configuration before reloading, so a mistake here can't take the other sites down.
 
-Make sure the Lightsail firewall (instance → Networking) allows HTTPS (443) as well as HTTP (80).
+Finken needs https: its sign-in cookie is only sent over https in production. Make sure the Lightsail firewall (instance → Networking) allows HTTPS (443) as well as HTTP (80).
 
 ## 6. The nightly check (once)
 
 Each night, Finken checks that every Space's totals add up. Run `sudo crontab -u finken -e` and add:
 
 ```cron
-30 21 * * * cd /srv/finken/current/apps/api && node --env-file=/etc/finken/api.env dist/reconcile.js >> /srv/finken/reconcile.log 2>&1 || echo "Finken reconcile found a problem" | logger -t finken
+30 21 * * * cd /srv/finken/current/apps/api && /opt/node24/bin/node --env-file=/etc/finken/api.env dist/reconcile.js >> /srv/finken/reconcile.log 2>&1 || echo "Finken reconcile found a problem" | logger -t finken
 ```
 
 21:30 UTC is 02:30 in Pakistan. Give Finken's user a place for the log:
@@ -242,7 +278,7 @@ sudo chown finken:finken /srv/finken/reconcile.log
 
 ```bash
 cd /srv/finken/current/apps/api
-sudo -u finken node --env-file=/etc/finken/api.env dist/beta.js invite --wave 1 --count 20
+sudo -u finken /opt/node24/bin/node --env-file=/etc/finken/api.env dist/beta.js invite --wave 1 --count 20
 ```
 
 Every beta command is in [BETA.md](BETA.md). Use `node dist/beta.js …` here in place of `npm run beta …`.
