@@ -133,46 +133,42 @@ sudo systemctl enable finken-api   # starts after the first release, below
 
 ## 4. Releasing (every time)
 
-**On your computer,** in the Finken folder:
+The server keeps a copy of the repository and builds each version itself, like other apps deployed with `git pull`.
 
-```powershell
-npm run release
-```
-
-This builds the web app and the API and writes `release\finken-<commit>.tar.gz`. Building happens here because it needs more memory than the server has spare.
-
-Copy it up, using the key Lightsail gave you (Account → SSH keys):
-
-```powershell
-scp -i path\to\LightsailKey.pem release\finken-<commit>.tar.gz ubuntu@SERVER_IP:/tmp/
-```
-
-**On the server,** with `R` set to the commit from the file name:
+**Once:** get the code. Use the branch you deploy from. `git` must be installed (`sudo apt-get install -y git`).
 
 ```bash
-R=<commit>
-sudo mkdir -p /srv/finken/releases/$R
-# --no-same-permissions: a release packed on Windows can carry world-writable permissions.
-sudo tar --no-same-permissions -xzf /tmp/finken-$R.tar.gz -C /srv/finken/releases/$R
-cd /srv/finken/releases/$R
-sudo env PATH=/opt/node24/bin:$PATH npm ci -w @finken/api --omit=dev --ignore-scripts
-sudo chown -R root:finken /srv/finken/releases/$R
-
-# Database changes first. They only ever add, so the running version keeps working.
-cd apps/api
-sudo -u finken /opt/node24/bin/node --env-file=/etc/finken/api.env dist/migrate.js
-
-# Switch to the new version and restart
-sudo ln -sfn /srv/finken/releases/$R /srv/finken/current
-sudo systemctl restart finken-api
-curl -s http://127.0.0.1:4000/ready   # should answer once it's up
+sudo mkdir -p /srv/finken/src && sudo chown "$USER": /srv/finken/src
+git clone -b main https://github.com/Sarahsami940/FINKEN.git /srv/finken/src
 ```
+
+**Every time:**
+
+```bash
+cd /srv/finken/src && bash scripts/deploy.sh
+```
+
+[`scripts/deploy.sh`](../scripts/deploy.sh) does the rest:
+1. pulls the latest code;
+2. builds at low priority, so other apps on the server stay responsive (a few minutes);
+3. unpacks the new version into `/srv/finken/releases/<commit>`;
+4. updates the database;
+5. switches `current` to the new version and restarts the service;
+6. checks that it answers on `/ready`. If it doesn't, the script prints its last log lines and goes back to the version that was running.
+
+It keeps the last 3 versions.
 
 If it doesn't start, `sudo journalctl -u finken-api -n 50` shows why. When a setting is missing or wrong, the API names it, without printing its value.
 
-**Going back** to the previous version: point `current` at the earlier folder in `/srv/finken/releases` and restart. The database doesn't need undoing.
+**Going back by hand:** point `current` at an earlier folder in `/srv/finken/releases`, then restart:
 
-Keep the last 3 releases and delete older folders.
+```bash
+sudo ln -sfn /srv/finken/releases/<commit> /srv/finken/current && sudo systemctl restart finken-api
+```
+
+The database doesn't need undoing, because changes to it only ever add.
+
+**Without building on the server:** `npm run release` on your computer writes `release/finken-<commit>.tar.gz`. Copy it to the server's `/tmp`, unpack it into `/srv/finken/releases/<commit>`, and follow the same steps as `deploy.sh`.
 
 ## 5. nginx and https (once)
 
