@@ -58,7 +58,6 @@ test('dialogs and the business screen', async ({ page }) => {
   await enterAsGuest(page);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expectAccessible(page, 'Add menu');
-  await page.getByRole('button', { name: /^Expense/ }).click();
   await expectAccessible(page, 'Expense form');
   await page.keyboard.press('Escape');
   await page.goto('/transactions');

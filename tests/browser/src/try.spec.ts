@@ -4,7 +4,7 @@
  * sign-up, and what was added in the demo can come into the new account.
  */
 import { expect, test } from '@playwright/test';
-import { ACCOUNT_URL, INVITE_CODE, TEST_PASSWORD } from './helpers';
+import { ACCOUNT_URL, INVITE_CODE, openDetails, TEST_PASSWORD } from './helpers';
 
 test('try the demo first, then create an account and bring what was added', async ({ page }) => {
   test.setTimeout(120_000);
@@ -22,8 +22,8 @@ test('try the demo first, then create an account and bring what was added', asyn
 
   // Something of their own, in the demo.
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await page.getByRole('button', { name: /^Expense/ }).click();
   await page.getByLabel('Amount', { exact: true }).fill('999');
+  await openDetails(page);
   await page.getByLabel('Description').fill('Trial coffee');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();

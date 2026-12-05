@@ -1,5 +1,5 @@
 import { Lightbulb, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useSyncExternalStore } from 'react';
 import { useAppState } from '../../data/hooks';
 import { store } from '../../data/store';
 import { cn } from './cn';
@@ -23,9 +23,36 @@ export type TipId = keyof typeof TIPS;
 /** Shown once as a message after the first expense, rather than in place. */
 export const FIRST_EXPENSE_TIP = 'first-expense';
 
+/**
+ * One tip at a time: when a page and a form on it both have a tip, the first
+ * one on screen shows, and the next appears once it is closed.
+ */
+const waiting: TipId[] = [];
+const listeners = new Set<() => void>();
+const changed = () => {
+  for (const l of listeners) l();
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+const current = () => waiting[0] ?? null;
+
 export function Tip({ id, action, className }: { id: TipId; action?: ReactNode; className?: string }) {
   const { tipsSeen, user } = useAppState();
-  if (!user || tipsSeen.includes(id)) return null;
+  const unseen = Boolean(user) && !tipsSeen.includes(id);
+  useEffect(() => {
+    if (!unseen) return;
+    waiting.push(id);
+    changed();
+    return () => {
+      const at = waiting.indexOf(id);
+      if (at >= 0) waiting.splice(at, 1);
+      changed();
+    };
+  }, [id, unseen]);
+  const shown = useSyncExternalStore(subscribe, current, current);
+  if (!unseen || shown !== id) return null;
   return (
     <aside aria-label="Did you know?" className={cn('flex gap-3 rounded-card border border-accent/20 bg-accent-soft px-3.5 py-3 text-sm', className)}>
       <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-strong" />

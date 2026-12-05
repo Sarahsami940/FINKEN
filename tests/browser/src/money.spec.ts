@@ -4,7 +4,7 @@
  * all still there after a reload.
  */
 import { expect, test } from '@playwright/test';
-import { availableMoney, enterAsGuest } from './helpers';
+import { availableMoney, enterAsGuest, openDetails } from './helpers';
 
 test('an expense moves the balance by exactly its amount, through edit, delete, undo and reload', async ({ page }) => {
   await enterAsGuest(page);
@@ -12,8 +12,8 @@ test('an expense moves the balance by exactly its amount, through edit, delete, 
 
   // Add Rs. 1,250.50 for lunch.
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('button', { name: /^Expense/ }).click();
   await page.getByLabel('Amount', { exact: true }).fill('1250.50');
+  await openDetails(page);
   await page.getByLabel('Description').fill('Browser test lunch');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -54,8 +54,8 @@ test('a double-clicked save records the expense once', async ({ page }) => {
   await enterAsGuest(page);
   const before = await availableMoney(page);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('button', { name: /^Expense/ }).click();
   await page.getByLabel('Amount', { exact: true }).fill('999');
+  await openDetails(page);
   await page.getByLabel('Description').fill('Double click');
   await page.getByRole('button', { name: 'Save', exact: true }).dblclick();
   await expect(page.getByRole('dialog')).toBeHidden();

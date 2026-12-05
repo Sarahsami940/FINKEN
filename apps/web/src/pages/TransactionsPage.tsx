@@ -4,13 +4,14 @@ import { filterTransactions, groupByDate, sortTransactions, summarize, type Tran
 import type { DateRange, TransactionType } from '@finken/domain/types';
 import { Inbox, Plus, SearchX } from 'lucide-react';
 import { useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAddFlow } from '../components/money/AddFlow';
 import { TransactionItem } from '../components/money/parts';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input, SearchField, Select } from '../components/ui/Field';
 import { EmptyState, PageHeader, Segmented } from '../components/ui/Misc';
+import { Tip } from '../components/ui/Tip';
 import { useAppState, useSpaceData } from '../data/hooks';
 import { store } from '../data/store';
 
@@ -148,6 +149,16 @@ export function TransactionsPage() {
               </Button>
             </div>
           )
+        }
+      />
+
+      <Tip
+        id="ask-finken"
+        className="mb-3"
+        action={
+          <Link to="/search" className="font-bold text-accent-strong hover:text-accent">
+            Ask a question
+          </Link>
         }
       />
 

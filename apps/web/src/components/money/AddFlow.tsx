@@ -28,7 +28,6 @@ import { createContext, type FormEvent, type ReactNode, useCallback, useContext,
 import { useAppState } from '../../data/hooks';
 import { store, VIEW_ONLY } from '../../data/store';
 import { Button } from '../ui/Button';
-import { cn } from '../ui/cn';
 import { ConfirmDialog, Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
 import { MoveForm } from './MoveForm';
@@ -101,10 +100,10 @@ function CaptureBox({ onCapture }: { onCapture: (text: string) => void }) {
     if (text.trim()) onCapture(text.trim());
   }
   return (
-    <form onSubmit={submit} className="mb-3">
+    <form onSubmit={submit}>
       <label htmlFor="capture" className="mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-ink-2">
         <Sparkles aria-hidden className="size-3.5 text-accent" />
-        Or just type it
+        Type it in words
       </label>
       <div className="flex gap-2">
         <input
@@ -174,9 +173,49 @@ function Repeats({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Owns the global Add menu, the transaction form and the transaction detail sheet. */
+/** Below a new entry: the less common things to record, and typing it in words. */
+function SomethingElse({ actions, onPick, onCapture }: { actions: Action[]; onPick: (owed: OwedForm) => void; onCapture: (text: string) => void }) {
+  const [typing, setTyping] = useState(false);
+  return (
+    <section aria-labelledby="something-else" className="mt-6 border-t border-line pt-4">
+      <h3 id="something-else" className="mb-2 text-[13px] font-semibold text-ink-3">
+        Something else?
+      </h3>
+      <div className="flex flex-wrap gap-2">
+        {actions.map((action) => (
+          <button
+            key={action.key}
+            type="button"
+            onClick={() => onPick(action.owed!)}
+            title={action.hint}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+          >
+            <action.icon aria-hidden className="size-4" />
+            {action.label}
+          </button>
+        ))}
+        {!typing && (
+          <button
+            type="button"
+            onClick={() => setTyping(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+          >
+            <Sparkles aria-hidden className="size-4" />
+            Type it in words
+          </button>
+        )}
+      </div>
+      {typing && (
+        <div className="mt-3">
+          <CaptureBox onCapture={onCapture} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Owns the global Add button's form, the other ways to record money, and the transaction detail sheet. */
 export function AddFlowProvider({ children }: { children: ReactNode }) {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [form, setForm] = useState<FormRequest | null>(null);
   const [owedForm, setOwedForm] = useState<OwedForm | null>(null);
   const [detailId, setDetailId] = useState<ID | null>(null);
@@ -185,7 +224,8 @@ export function AddFlowProvider({ children }: { children: ReactNode }) {
   const isBusiness = spaces.find((sp) => sp.id === activeSpaceId)?.type === 'business';
   // Moving between Spaces is offered only when there is somewhere to move to.
   const canMove = activeSpaceId ? store.moveTargets(activeSpaceId).length > 0 : false;
-  const actions = (isBusiness ? BUSINESS_ACTIONS : ACTIONS).filter((a) => a.owed !== 'move' || canMove);
+  // Expense, income and transfer are in the form itself; these are the rest.
+  const otherActions = (isBusiness ? BUSINESS_ACTIONS : ACTIONS).filter((a) => a.owed && (a.owed !== 'move' || canMove));
   const [moveEdit, setMoveEdit] = useState<Transaction | null>(null);
   // Roles are read so a change of role shows straight away.
   const canAdd = roles && store.canEdit(activeSpaceId);
@@ -198,16 +238,19 @@ export function AddFlowProvider({ children }: { children: ReactNode }) {
       categories: categories.filter((c) => c.spaceId === activeSpaceId),
       accounts: accounts.filter((a) => a.spaceId === activeSpaceId),
     });
-    setMenuOpen(false);
     setFormKey((k) => k + 1);
     setForm({ type: result.type, capture: result });
   }
 
+  // Add opens straight on a new expense: amount, category, Save. Everything else is a tap away in the form.
   // In a view-only Space every way in to adding says why, rather than opening a form that cannot save.
-  const openMenu = useCallback(() => (canAdd ? setMenuOpen(true) : toast(VIEW_ONLY, { tone: 'error' })), [canAdd, toast]);
+  const openMenu = useCallback(() => {
+    if (!canAdd) return toast(VIEW_ONLY, { tone: 'error' });
+    setFormKey((k) => k + 1);
+    setForm({ type: 'expense' });
+  }, [canAdd, toast]);
   const openForm = useCallback(
     (type: TransactionType) => {
-      setMenuOpen(false);
       if (!canAdd) return toast(VIEW_ONLY, { tone: 'error' });
       setForm({ type });
     },
@@ -220,38 +263,25 @@ export function AddFlowProvider({ children }: { children: ReactNode }) {
     <AddFlowContext.Provider value={value}>
       {children}
 
-      <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title="Add" description="What would you like to record?" size="sm">
-        <Repeats onDone={() => setMenuOpen(false)} />
-        <CaptureBox onCapture={capture} />
-        <ul className="-mx-2 space-y-1 border-t border-line pb-1 pt-2">
-          {actions.map((action) => {
-            return (
-              <li key={action.key}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (action.type) return openForm(action.type);
-                    setMenuOpen(false);
-                    setOwedForm(action.owed ?? null);
-                  }}
-                  className="flex w-full items-center gap-3.5 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-canvas"
-                >
-                  <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl', action.tone)}>
-                    <action.icon aria-hidden className="size-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-bold text-ink">{action.label}</span>
-                    <span className="block text-[13px] text-ink-3">{action.hint}</span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </Modal>
-
       {/* Keyed so each request starts with a clean form. */}
-      {form && <TransactionForm key={form.edit?.id ?? form.copyFrom?.id ?? form.refundOf?.id ?? `${form.type}-${formKey}`} request={form} onClose={() => setForm(null)} />}
+      {form && (
+        <TransactionForm
+          key={form.edit?.id ?? form.copyFrom?.id ?? form.refundOf?.id ?? `${form.type}-${formKey}`}
+          request={form}
+          onClose={() => setForm(null)}
+          shortcuts={<Repeats onDone={() => setForm(null)} />}
+          otherActions={
+            <SomethingElse
+              actions={otherActions}
+              onCapture={capture}
+              onPick={(owed) => {
+                setForm(null);
+                setOwedForm(owed);
+              }}
+            />
+          }
+        />
+      )}
       {owedForm === 'receive-pay' && <ReceivePayForm onClose={() => setOwedForm(null)} />}
       {owedForm === 'loan' && <LoanForm onClose={() => setOwedForm(null)} />}
       {owedForm === 'customer' && <ReceivePayForm direction="received" onClose={() => setOwedForm(null)} />}

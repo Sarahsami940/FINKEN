@@ -1,9 +1,10 @@
 import type { CaptureResult } from '@finken/domain/capture';
-import { today } from '@finken/domain/dates';
+import { formatDay, today } from '@finken/domain/dates';
 import { currencySymbol, moneyToInput, parseMoney } from '@finken/domain/format';
 import { habits, isPrincipal, refundedAmount, transactionLabel, validateDraft } from '@finken/domain/money';
 import type { ID, Transaction, TransactionType } from '@finken/domain/types';
-import { type FormEvent, useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppState } from '../../data/hooks';
 import { store } from '../../data/store';
@@ -33,11 +34,18 @@ export interface FormRequest {
 interface TransactionFormProps {
   request: FormRequest;
   onClose: () => void;
+  /** New entries only: one-tap repeats, shown above the amount. */
+  shortcuts?: ReactNode;
+  /** New entries only: the less common things to record, below the form. */
+  otherActions?: ReactNode;
 }
 
-const TYPE_OPTIONS: { value: TransactionType; label: string }[] = [
+/** How many categories show before "All categories": the most used come first. */
+const TOP_CATEGORIES = 8;
+
+const typeOptions = (business: boolean): { value: TransactionType; label: string }[] => [
   { value: 'expense', label: 'Expense' },
-  { value: 'income', label: 'Income' },
+  { value: 'income', label: business ? 'Sale or income' : 'Income' },
   { value: 'transfer', label: 'Transfer' },
 ];
 
@@ -65,7 +73,7 @@ function withSeparators(value: string): string {
   return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }
 
-export function TransactionForm({ request, onClose }: TransactionFormProps) {
+export function TransactionForm({ request, onClose, shortcuts, otherActions }: TransactionFormProps) {
   const [requestId, nextRequest] = useRequestId();
   const state = useAppState();
   const toast = useToast();
@@ -87,6 +95,11 @@ export function TransactionForm({ request, onClose }: TransactionFormProps) {
   const [accountId, setAccountId] = useState<ID | undefined>(source?.accountId ?? refundOf?.accountId ?? capture?.accountId);
   const [toAccountId, setToAccountId] = useState<ID | undefined>(source?.toAccountId ?? capture?.toAccountId);
   const [error, setError] = useState<string | null>(null);
+  // A new entry starts with only what most entries need: amount, category, Save.
+  // Editing, duplicating, refunding and checking a typed sentence show every field.
+  const quick = !source && !refundOf && !capture;
+  const [showDetails, setShowDetails] = useState(!quick);
+  const [allCategories, setAllCategories] = useState(false);
 
   const space = state.spaces.find((s) => s.id === spaceId);
   const activeSpaces = state.spaces.filter((s) => s.status === 'active' || s.id === spaceId);
@@ -118,6 +131,11 @@ export function TransactionForm({ request, onClose }: TransactionFormProps) {
   }, [state.categories, spaceId, type, usual]);
 
   const category = categories.find((c) => c.id === categoryId) ?? categories[0];
+  // The most used first; the rest one tap away. A chosen category further down always shows.
+  const shownCategories =
+    allCategories || categories.length <= TOP_CATEGORIES + 1
+      ? categories
+      : [...categories.slice(0, TOP_CATEGORIES), ...categories.slice(TOP_CATEGORIES).filter((c) => c.id === category?.id)];
   const account =
     accounts.find((a) => a.id === accountId) ??
     accounts.find((a) => a.id === (category && usual.accountByCategory.get(category.id))) ??
@@ -144,7 +162,11 @@ export function TransactionForm({ request, onClose }: TransactionFormProps) {
       personId: fixedType ? source?.personId : undefined,
     };
     const invalid = validateDraft(draft);
-    if (invalid) return setError(invalid);
+    if (invalid) {
+      // The problem may be in the folded part: open it so it can be fixed.
+      setShowDetails(true);
+      return setError(invalid);
+    }
 
     const result = request.edit ? store.updateTransaction(request.edit.id, draft) : store.addTransaction(draft, requestId);
     if (!result.ok) return setError(result.error);
@@ -192,6 +214,7 @@ export function TransactionForm({ request, onClose }: TransactionFormProps) {
       }
     >
       <form id="transaction-form" onSubmit={submit} noValidate className="space-y-5">
+        {quick && shortcuts}
         {capture && (
           <div className="rounded-control border border-accent/25 bg-accent-soft px-3.5 py-3 text-sm leading-relaxed text-ink-2">
             <p className="font-bold text-accent-strong">Check this before saving</p>
@@ -215,7 +238,7 @@ export function TransactionForm({ request, onClose }: TransactionFormProps) {
               setType(v);
               setError(null);
             }}
-            options={TYPE_OPTIONS}
+            options={typeOptions(space?.type === 'business')}
             className="flex w-full"
           />
         )}
@@ -251,7 +274,7 @@ export function TransactionForm({ request, onClose }: TransactionFormProps) {
               <p className="text-sm text-ink-3">This Space has no {type} categories yet.</p>
             ) : (
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
-                {categories.map((c) => {
+                {shownCategories.map((c) => {
                   const active = c.id === category?.id;
                   return (
                     <button
@@ -273,6 +296,11 @@ export function TransactionForm({ request, onClose }: TransactionFormProps) {
                   );
                 })}
               </div>
+            )}
+            {shownCategories.length < categories.length && (
+              <button type="button" onClick={() => setAllCategories(true)} className="mt-2 text-[13px] font-semibold text-accent-strong hover:underline">
+                All categories ({categories.length})
+              </button>
             )}
             {category && category.subcategories.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`${category.name} subcategory`}>
@@ -299,76 +327,102 @@ export function TransactionForm({ request, onClose }: TransactionFormProps) {
           </fieldset>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={type === 'transfer' ? 'From' : type === 'expense' || type === 'principal_out' ? 'Paid from' : 'Received in'}>
-            {(id) => (
-              <Select id={id} value={account?.id ?? ''} onChange={(e) => setAccountId(e.target.value)}>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          {type === 'transfer' ? (
-            <Field label="To">
-              {(id) => (
-                <Select id={id} value={destination?.id ?? ''} onChange={(e) => setToAccountId(e.target.value)}>
-                  {accounts
-                    .filter((a) => a.id !== account?.id)
-                    .map((a) => (
+        {!showDetails && (
+          <button
+            type="button"
+            onClick={() => setShowDetails(true)}
+            aria-expanded={false}
+            className="flex w-full items-center gap-2 rounded-control border border-line px-3.5 py-3 text-left text-sm transition-colors hover:border-line-strong"
+          >
+            <span className="min-w-0 flex-1 truncate text-ink-2">
+              {[
+                type === 'transfer' ? `${account?.name ?? '—'} → ${destination?.name ?? '—'}` : account?.name,
+                date === today() ? 'Today' : formatDay(date),
+                activeSpaces.length > 1 ? space?.name : undefined,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+            <span className="inline-flex items-center gap-1 font-semibold text-accent-strong">
+              Account, date, note
+              <ChevronDown aria-hidden className="size-4" />
+            </span>
+          </button>
+        )}
+        {showDetails && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={type === 'transfer' ? 'From' : type === 'expense' || type === 'principal_out' ? 'Paid from' : 'Received in'}>
+                {(id) => (
+                  <Select id={id} value={account?.id ?? ''} onChange={(e) => setAccountId(e.target.value)}>
+                    {accounts.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
                       </option>
                     ))}
-                </Select>
+                  </Select>
+                )}
+              </Field>
+              {type === 'transfer' ? (
+                <Field label="To">
+                  {(id) => (
+                    <Select id={id} value={destination?.id ?? ''} onChange={(e) => setToAccountId(e.target.value)}>
+                      {accounts
+                        .filter((a) => a.id !== account?.id)
+                        .map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name}
+                          </option>
+                        ))}
+                    </Select>
+                  )}
+                </Field>
+              ) : (
+                <Field label="Date">{(id) => <Input id={id} type="date" value={date} max="9999-12-31" onChange={(e) => setDate(e.target.value)} />}</Field>
+              )}
+            </div>
+
+            {type === 'transfer' && <Field label="Date">{(id) => <Input id={id} type="date" value={date} max="9999-12-31" onChange={(e) => setDate(e.target.value)} />}</Field>}
+
+            <Field label="Description">
+              {(id) => (
+                <Input
+                  id={id}
+                  value={description}
+                  maxLength={80}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder={type === 'expense' ? 'e.g. Family dinner' : type === 'income' ? 'e.g. Monthly salary' : 'e.g. ATM withdrawal'}
+                />
               )}
             </Field>
-          ) : (
-            <Field label="Date">{(id) => <Input id={id} type="date" value={date} max="9999-12-31" onChange={(e) => setDate(e.target.value)} />}</Field>
-          )}
-        </div>
 
-        {type === 'transfer' && <Field label="Date">{(id) => <Input id={id} type="date" value={date} max="9999-12-31" onChange={(e) => setDate(e.target.value)} />}</Field>}
+            {<Field label="Notes">{(id) => <Textarea id={id} value={notes} maxLength={400} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />}</Field>}
 
-        <Field label="Description">
-          {(id) => (
-            <Input
-              id={id}
-              value={description}
-              maxLength={80}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={type === 'expense' ? 'e.g. Family dinner' : type === 'income' ? 'e.g. Monthly salary' : 'e.g. ATM withdrawal'}
-            />
-          )}
-        </Field>
-
-        {<Field label="Notes">{(id) => <Textarea id={id} value={notes} maxLength={400} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />}</Field>}
-
-        {!editing && !fixedType && activeSpaces.length > 1 && (
-          <Field label="Space" hint="Each Space keeps its own records.">
-            {(id) => (
-              <Select
-                id={id}
-                value={spaceId}
-                onChange={(e) => {
-                  // Categories and accounts belong to a Space, so clear them.
-                  setSpaceId(e.target.value);
-                  setCategoryId(undefined);
-                  setSubcategoryId(undefined);
-                  setAccountId(undefined);
-                  setToAccountId(undefined);
-                }}
-              >
-                {activeSpaces.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
+            {!editing && !fixedType && activeSpaces.length > 1 && (
+              <Field label="Space" hint="Each Space keeps its own records.">
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={spaceId}
+                    onChange={(e) => {
+                      // Categories and accounts belong to a Space, so clear them.
+                      setSpaceId(e.target.value);
+                      setCategoryId(undefined);
+                      setSubcategoryId(undefined);
+                      setAccountId(undefined);
+                      setToAccountId(undefined);
+                    }}
+                  >
+                    {activeSpaces.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
             )}
-          </Field>
+          </>
         )}
 
         {error && (
@@ -377,6 +431,7 @@ export function TransactionForm({ request, onClose }: TransactionFormProps) {
           </p>
         )}
       </form>
+      {quick && otherActions}
     </Modal>
   );
 }

@@ -10,9 +10,8 @@ test('back arrows return to the screen before, or to the screen above', async ({
   await enterAsGuest(page);
   const home = page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ });
 
-  // Today, from Home, returns to Home.
-  await page.getByRole('link', { name: /Today/ }).first().click();
-  await expect(page).toHaveURL(/\/today$/);
+  // Today, opened by its address, goes back Home.
+  await page.goto('/today');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(home).toBeVisible();
 

@@ -81,3 +81,9 @@ export async function expectAccessible(page: Page, screen: string) {
   const findings = await scan(page, screen);
   expect(findings.length, describeFindings(findings)).toBe(0);
 }
+
+/** New entries fold the account, date, description and note away; opens them. */
+export async function openDetails(page: Page) {
+  const more = page.getByRole('dialog').getByRole('button', { name: /Account, date, note/ });
+  if (await more.isVisible()) await more.click();
+}

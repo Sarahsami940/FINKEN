@@ -50,17 +50,17 @@ test('"Remind" from Insights opens the reminder', async ({ page }) => {
 test('"Did you know?" tips show where they help, once', async ({ page }) => {
   await enterAsGuest(page);
 
-  // On Home: questions can be asked of Finken.
+  // On Activity, by the search box: questions can be asked of Finken.
+  await page.goto('/transactions');
   await expect(page.getByRole('complementary', { name: 'Did you know?' })).toContainText('You can ask Finken questions about your money');
   await page.getByRole('button', { name: 'Got it, hide this tip' }).click();
   await expect(page.getByRole('complementary', { name: 'Did you know?' })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^(Transactions|Activity)$/ })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Did you know?' })).toHaveCount(0);
 
   // After a first expense in a category without a budget: a budget can be set for it.
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await page.getByRole('button', { name: /^Expense/ }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel('Amount', { exact: true }).fill('1200');
   await form.getByRole('button', { name: 'Bills' }).click();

@@ -4,7 +4,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { ACCOUNT_URL, enterAsGuest, expectAccessible, INVITE_CODE, signUp } from './helpers';
+import { ACCOUNT_URL, enterAsGuest, expectAccessible, INVITE_CODE, openDetails, signUp } from './helpers';
 
 /** Someone new, signed in to the closed beta, with their first Space made. */
 async function newPerson(browser: Browser, email: string, name: string, spaceType: RegExp) {
@@ -23,8 +23,9 @@ async function newPerson(browser: Browser, email: string, name: string, spaceTyp
 
 async function recordSale(page: Page, amount: string, description: string) {
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await page.getByRole('button', { name: /^Sale or income/ }).click();
+  await page.getByRole('radio', { name: 'Sale or income' }).click();
   await page.getByLabel('Amount', { exact: true }).fill(amount);
+  await openDetails(page);
   await page.getByLabel('Description').fill(description);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();

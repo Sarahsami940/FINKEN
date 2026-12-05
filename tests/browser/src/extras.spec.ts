@@ -4,7 +4,7 @@
  * and an accountant who reviews a business Space (§29).
  */
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { ACCOUNT_URL, enterAsGuest, expectAccessible, INVITE_CODE, LOCAL_URL, signUp, TEST_PASSWORD } from './helpers';
+import { ACCOUNT_URL, enterAsGuest, expectAccessible, INVITE_CODE, LOCAL_URL, openDetails, signUp, TEST_PASSWORD } from './helpers';
 
 test('"Office lunch — Rs. 650?" saves it again for today in one tap, with undo', async ({ page }) => {
   await enterAsGuest(page);
@@ -32,8 +32,9 @@ test('a category note shows when it is chosen, and a goal shows its linked categ
   await page.getByRole('button', { name: 'Save changes' }).click();
 
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await page.getByRole('button', { name: /^Expense/ }).click();
   const form = page.getByRole('dialog');
+  // Travel is not among the most used in the demo: it is under All categories.
+  await form.getByRole('button', { name: /^All categories/ }).click();
   await form.getByRole('button', { name: 'Travel' }).click();
   await expect(form.getByText('Trips away from home, not daily transport')).toBeVisible();
   await form.getByLabel('Amount', { exact: true }).fill('3000');
@@ -84,8 +85,9 @@ test('an accountant reviews a business Space and fixes a category, and adds noth
   test.setTimeout(120_000);
   const owner = await newPerson(browser, 'nadia@example.com', 'Nadia', /Business/);
   await owner.page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await owner.page.getByRole('button', { name: /^Sale or income/ }).click();
+  await owner.page.getByRole('radio', { name: 'Sale or income' }).click();
   await owner.page.getByLabel('Amount', { exact: true }).fill('12000');
+  await openDetails(owner.page);
   await owner.page.getByLabel('Description').fill('Logo design');
   await owner.page.getByRole('button', { name: 'Save', exact: true }).click();
 
