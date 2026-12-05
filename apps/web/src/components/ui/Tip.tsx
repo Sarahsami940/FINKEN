@@ -24,8 +24,8 @@ export type TipId = keyof typeof TIPS;
 export const FIRST_EXPENSE_TIP = 'first-expense';
 
 /**
- * One tip at a time: when a page and a form on it both have a tip, the first
- * one on screen shows, and the next appears once it is closed.
+ * One tip at a time: when a page and a form on it both have a tip, the one in
+ * front shows, and the other appears once it is closed or hidden.
  */
 const waiting: TipId[] = [];
 const listeners = new Set<() => void>();
@@ -36,7 +36,8 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
-const current = () => waiting[0] ?? null;
+// The newest wins: a form's tip shows over the page behind it, and the page's returns when the form closes.
+const current = () => waiting[waiting.length - 1] ?? null;
 
 export function Tip({ id, action, className }: { id: TipId; action?: ReactNode; className?: string }) {
   const { tipsSeen, user } = useAppState();

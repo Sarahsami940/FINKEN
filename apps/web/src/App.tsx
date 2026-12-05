@@ -2,6 +2,7 @@ import { type ComponentType, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './app/AppShell';
 import { AddFlowProvider } from './components/money/AddFlow';
+import { MovedTo } from './components/ui/Hub';
 import { ToastProvider } from './components/ui/Toast';
 import { account, useProfile } from './data/account';
 import { useAppState } from './data/hooks';
@@ -21,19 +22,14 @@ import { TransactionsPage } from './pages/TransactionsPage';
 function page<M, K extends keyof M>(load: () => Promise<M>, name: K) {
   return lazy(async () => ({ default: (await load())[name] as ComponentType }));
 }
-const TodayPage = page(() => import('./pages/TodayPage'), 'TodayPage');
 const PlansPage = page(() => import('./pages/PlansPage'), 'PlansPage');
 const SearchPage = page(() => import('./pages/SearchPage'), 'SearchPage');
 const BusinessPage = page(() => import('./pages/BusinessPage'), 'BusinessPage');
-const InsightsPage = page(() => import('./pages/InsightsPage'), 'InsightsPage');
-const UpcomingPage = page(() => import('./pages/UpcomingPage'), 'UpcomingPage');
 const CategoriesPage = page(() => import('./pages/CategoriesPage'), 'CategoriesPage');
-const PeoplePage = page(() => import('./pages/OwedPages'), 'PeoplePage');
 const PersonPage = page(() => import('./pages/OwedPages'), 'PersonPage');
-const ObligationsPage = lazy(async () => ({ default: (await import('./pages/OwedPages')).ObligationsPage }));
-const BudgetsPage = page(() => import('./pages/PlanningPages'), 'BudgetsPage');
-const GoalsPage = page(() => import('./pages/PlanningPages'), 'GoalsPage');
-const RecurringPage = page(() => import('./pages/PlanningPages'), 'RecurringPage');
+const PlanPage = page(() => import('./pages/Hubs'), 'PlanPage');
+const PeopleHub = page(() => import('./pages/Hubs'), 'PeopleHub');
+const InsightsHub = page(() => import('./pages/Hubs'), 'InsightsHub');
 const ImportPage = page(() => import('./pages/ImportPage'), 'ImportPage');
 
 function Loading() {
@@ -99,22 +95,26 @@ export function App() {
           <Routes>
             <Route element={<AppShell />}>
               <Route index element={<HomePage />} />
-              <Route path="today" element={<TodayPage />} />
+              <Route path="today" element={<MovedTo to="/insights/today" />} />
               <Route path="search" element={<SearchPage />} />
               <Route path="transactions" element={<TransactionsPage />} />
               <Route path="money" element={<MoneyPage />} />
               <Route path="business" element={<BusinessPage />} />
-              <Route path="money/upcoming" element={<UpcomingPage />} />
-              <Route path="money/budgets" element={<BudgetsPage />} />
-              <Route path="money/goals" element={<GoalsPage />} />
-              <Route path="money/recurring" element={<RecurringPage />} />
-              <Route path="money/people" element={<PeoplePage />} />
+              {/* Plan: bills, budgets and goals. People: everyone and money owed. Insights: overview and today. */}
+              <Route path="plan/*" element={<PlanPage />} />
+              <Route path="people/*" element={<PeopleHub />} />
+              <Route path="insights/*" element={<InsightsHub />} />
+              {/* Where these used to be: links in emails, bookmarks and reminders still land in the right place. */}
+              <Route path="money/upcoming" element={<MovedTo to="/plan/bills" />} />
+              <Route path="money/recurring" element={<MovedTo to="/plan/bills/regular" />} />
+              <Route path="money/budgets" element={<MovedTo to="/plan/budgets" />} />
+              <Route path="money/goals" element={<MovedTo to="/plan/goals" />} />
+              <Route path="money/people" element={<MovedTo to="/people/everyone" />} />
               <Route path="money/people/:personId" element={<PersonPage />} />
-              <Route path="money/loans" element={<ObligationsPage key="loans" section="loans" />} />
-              <Route path="money/receivables" element={<ObligationsPage key="receivables" section="receivables" />} />
-              <Route path="money/payables" element={<ObligationsPage key="payables" section="payables" />} />
+              <Route path="money/receivables" element={<MovedTo to="/people/owed-to-you" />} />
+              <Route path="money/payables" element={<MovedTo to="/people/you-owe" />} />
+              <Route path="money/loans" element={<MovedTo to="/people/loans" />} />
               <Route path="money/*" element={<Navigate to="/money" replace />} />
-              <Route path="insights" element={<InsightsPage />} />
               <Route path="more" element={<MorePage />} />
               <Route path="more/spaces" element={<SpacesPage />} />
               <Route path="more/categories" element={<CategoriesPage />} />

@@ -164,7 +164,7 @@ export function ObligationsPage({ section }: { section: Section }) {
 
   return (
     <div>
-      <BackLink to="/money">Money</BackLink>
+      <BackLink to="/">Home</BackLink>
       <PageHeader
         title={meta.title}
         subtitle={`${meta.subtitle} in ${space.name}`}
@@ -247,7 +247,7 @@ export function PeoplePage() {
 
   return (
     <div>
-      <BackLink to="/money">Money</BackLink>
+      <BackLink to="/">Home</BackLink>
       <PageHeader
         title="People"
         subtitle={`Who owes you, and who you owe, in ${space.name}`}
@@ -328,7 +328,7 @@ export function PersonPage() {
   const history = useMemo(() => (person ? personHistory(person.id, obligations, transactions) : []), [person, obligations, transactions]);
   if (!space) return null;
   // Someone from another Space, or who no longer exists.
-  if (!person || !summary) return <Navigate to="/money/people" replace />;
+  if (!person || !summary) return <Navigate to="/people/everyone" replace />;
 
   const phrase = netPhrase(summary, currency);
   const open = all.filter((p) => p.state === 'open');
@@ -341,12 +341,12 @@ export function PersonPage() {
     setAction(null);
     if (!result.ok) return toast(result.error, { tone: 'error' });
     toast(`${person!.name} removed`);
-    navigate('/money/people', { replace: true });
+    navigate('/people/everyone', { replace: true });
   }
 
   return (
     <div>
-      {space.type === 'business' ? <BackLink to="/business?tab=contacts">Customers and suppliers</BackLink> : <BackLink to="/money/people">People</BackLink>}
+      {space.type === 'business' ? <BackLink to="/business?tab=contacts">Customers and suppliers</BackLink> : <BackLink to="/people/everyone">People</BackLink>}
       <header className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
         <Initial name={person.name} />
         <div className="min-w-0 flex-1 basis-56">

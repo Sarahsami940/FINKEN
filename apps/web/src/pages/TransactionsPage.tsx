@@ -139,7 +139,7 @@ export function TransactionsPage() {
   return (
     <div>
       <PageHeader
-        title="Transactions"
+        title="Activity"
         subtitle={`Everything recorded in ${scope}`}
         action={
           canAdd && (

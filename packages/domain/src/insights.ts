@@ -118,7 +118,7 @@ export function buildInsights({
         { label: 'Days left', value: String(budgetNote.daysLeft) },
       ],
       tone: 'attention',
-      action: { label: `Adjust your ${budget.name} budget`, to: '/money/budgets' },
+      action: { label: `Adjust your ${budget.name} budget`, to: '/plan/budgets' },
     });
   }
   const underPace = statuses.filter((s) => s.alert === 'below').sort((a, b) => b.expectedByNow - b.spent - (a.expectedByNow - a.spent))[0];
@@ -134,7 +134,7 @@ export function buildInsights({
         { label: 'Even pace by today', value: money(underPace.expectedByNow) },
       ],
       tone: 'positive',
-      action: { label: 'Open budgets', to: '/money/budgets' },
+      action: { label: 'Open budgets', to: '/plan/budgets' },
     });
   }
 
@@ -286,7 +286,7 @@ export function buildInsights({
         { label: 'Was due', value: formatDay(lateOut.nextDue!) },
       ],
       tone: 'attention',
-      action: { label: 'See what you owe', to: '/money/payables' },
+      action: { label: 'See what you owe', to: '/people/you-owe' },
     });
   }
   if (owed.owedToYou > 0 && owed.youOwe > 0) {
@@ -302,7 +302,7 @@ export function buildInsights({
         { label: 'You owe', value: money(owed.youOwe) },
       ],
       tone: 'neutral',
-      action: { label: 'Open People', to: '/money/people' },
+      action: { label: 'Open People', to: '/people/everyone' },
     });
   }
 
@@ -344,7 +344,7 @@ export function buildInsights({
         { label: 'Payments', value: String(week.length) },
       ],
       tone: late > 0 ? 'attention' : 'neutral',
-      action: { label: 'See what is coming up', to: late > 0 ? '/money/upcoming?show=overdue' : '/money/upcoming?show=out' },
+      action: { label: 'See what is coming up', to: late > 0 ? '/plan/bills?show=overdue' : '/plan/bills?show=out' },
     });
   }
 
@@ -390,7 +390,7 @@ export function buildInsights({
         ...(share !== null ? [{ label: 'Share of income', value: formatPercent(share) }] : []),
       ],
       tone: share !== null && share > 0.6 ? 'attention' : 'neutral',
-      action: { label: 'Review regular payments', to: '/money/recurring' },
+      action: { label: 'Review regular payments', to: '/plan/bills/regular' },
     });
   }
 
@@ -420,7 +420,7 @@ export function buildInsights({
         ...(s.monthlyNeeded ? [{ label: 'Needed each month', value: money(s.monthlyNeeded) }] : []),
       ],
       tone: 'attention',
-      action: { label: s.late ? 'Update the goal' : 'Increase savings contributions', to: '/money/goals' },
+      action: { label: s.late ? 'Update the goal' : 'Increase savings contributions', to: '/plan/goals' },
     });
   }
 

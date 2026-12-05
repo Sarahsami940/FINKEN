@@ -180,7 +180,7 @@ export function TransactionForm({ request, onClose, shortcuts, otherActions }: T
       store.seeTip(FIRST_EXPENSE_TIP);
       const id = category.id;
       toast(`Expense saved. Did you know? You can set a budget for ${category.name}.`, {
-        action: { label: 'Set a budget', onClick: () => navigate(`/money/budgets?category=${id}`) },
+        action: { label: 'Set a budget', onClick: () => navigate(`/plan/budgets?category=${id}`) },
       });
     } else {
       toast(editing ? 'Changes saved' : `${SAVED[type]}${elsewhere}`);

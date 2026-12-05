@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from './cn';
+import { useEmbedded } from './Hub';
 
 interface EmptyStateProps {
   icon: LucideIcon;
@@ -102,6 +103,18 @@ interface PageHeaderProps {
 }
 
 export function PageHeader({ title, subtitle, action }: PageHeaderProps) {
+  // Inside a tab, the tabs' own heading names the page.
+  const embedded = useEmbedded();
+  if (embedded) {
+    if (!subtitle && !action) return null;
+    return (
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="sr-only">{title}</h2>
+        {subtitle && <p className="min-w-0 flex-1 text-[15px] text-ink-3">{subtitle}</p>}
+        {action}
+      </header>
+    );
+  }
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">

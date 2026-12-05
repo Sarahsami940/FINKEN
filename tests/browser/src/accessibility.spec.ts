@@ -20,18 +20,18 @@ test('before signing in', async ({ page }) => {
 
 const SCREENS: [string, string][] = [
   ['Home', '/'],
-  ['Today', '/today'],
-  ['Transactions', '/transactions'],
-  ['Money', '/money'],
-  ['Coming up', '/money/upcoming'],
-  ['Budgets', '/money/budgets'],
-  ['Goals', '/money/goals'],
-  ['Recurring', '/money/recurring'],
-  ['People', '/money/people'],
-  ['Loans', '/money/loans'],
-  ['To receive', '/money/receivables'],
-  ['To pay', '/money/payables'],
-  ['Insights', '/insights'],
+  ['Activity', '/transactions'],
+  ['Bills', '/plan/bills'],
+  ['Regular payments', '/plan/bills/regular'],
+  ['Budgets', '/plan/budgets'],
+  ['Goals', '/plan/goals'],
+  ['People', '/people/everyone'],
+  ['Owed to you', '/people/owed-to-you'],
+  ['You owe', '/people/you-owe'],
+  ['Loans', '/people/loans'],
+  ['Insights', '/insights/overview'],
+  ['Today', '/insights/today'],
+  ['Accounts', '/money'],
   ['Search', '/search'],
   ['More', '/more'],
   ['Spaces', '/more/spaces'],
@@ -41,7 +41,7 @@ const SCREENS: [string, string][] = [
 ];
 
 test('every screen inside Finken', async ({ page }) => {
-  // Nineteen screens, each fully loaded and scanned.
+  // Every screen, each fully loaded and scanned.
   test.setTimeout(240_000);
   await enterAsGuest(page);
   const findings: Finding[] = [];

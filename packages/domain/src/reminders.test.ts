@@ -36,7 +36,7 @@ describe('the daily reminder', () => {
     expect(r.title).toBe('Something is overdue');
     expect(r.body).toBe('1 payment is overdue, 2 payments are due today, 1 payment is due soon and 1 amount is expected in. Open Finken to see them.');
     expect(r.counts).toEqual({ overdue: 1, dueToday: 2, dueSoon: 1, toReceive: 1 });
-    expect(r).toMatchObject({ tag: 'finken-reminder-2026-11-20', url: '/money/upcoming' });
+    expect(r).toMatchObject({ tag: 'finken-reminder-2026-11-20', url: '/plan/bills' });
   });
 
   it('never says amounts or names, as it can show on a locked screen', () => {

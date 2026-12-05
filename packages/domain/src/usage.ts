@@ -31,6 +31,17 @@ const SCREENS: [RegExp, string][] = [
   [/^\/more\/settings$/, 'settings'],
   [/^\/more\/import$/, 'import'],
   [/^\/more\/plans$/, 'plans'],
+  // Since Plan, People and Insights became tabs: the same names, so counts before and after compare.
+  [/^\/plan\/bills$/, 'upcoming'],
+  [/^\/plan\/bills\/regular$/, 'recurring'],
+  [/^\/plan\/budgets$/, 'budgets'],
+  [/^\/plan\/goals$/, 'goals'],
+  [/^\/people\/everyone$/, 'people'],
+  [/^\/people\/owed-to-you$/, 'receivables'],
+  [/^\/people\/you-owe$/, 'payables'],
+  [/^\/people\/loans$/, 'loans'],
+  [/^\/insights\/overview$/, 'insights'],
+  [/^\/insights\/today$/, 'today'],
 ];
 
 /** Things people do, counted (never what they entered). */

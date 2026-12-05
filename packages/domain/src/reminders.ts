@@ -48,7 +48,7 @@ export function dailyReminder(input: { recurring: Recurring[]; obligations: Obli
     title,
     body: `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}. Open Finken to see them.`,
     tag: `finken-reminder-${anchor}`,
-    url: '/money/upcoming',
+    url: '/plan/bills',
     digest: due
       .map((e) => `${e.key}:${e.status}`)
       .sort()

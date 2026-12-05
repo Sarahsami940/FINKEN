@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, ChevronDown, Eye, Info, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { BriefcaseBusiness, Eye, Info, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { FeedbackButton } from '../components/beta/Beta';
@@ -10,7 +10,7 @@ import { applyUpdate, usePwa } from '../data/pwa';
 import { store } from '../data/store';
 import { useScreenUsage } from '../data/usage';
 import { CreateAccountDialog } from '../pages/SettingsPage';
-import { MONEY_SECTIONS, PRIMARY_NAV } from './nav';
+import { PRIMARY_NAV, SIDEBAR_NAV } from './nav';
 import { SpaceSwitcher } from './SpaceSwitcher';
 
 export function Wordmark({ className }: { className?: string }) {
@@ -32,13 +32,6 @@ function Sidebar() {
   const { user, spaces, activeSpaceId } = useAppState();
   const viewOnly = !store.canEdit(activeSpaceId);
   const isBusiness = spaces.find((sp) => sp.id === activeSpaceId)?.type === 'business';
-  const { pathname } = useLocation();
-  const inMoney = pathname.startsWith('/money');
-  const [moneyOpen, setMoneyOpen] = useState(inMoney);
-
-  useEffect(() => {
-    if (inMoney) setMoneyOpen(true);
-  }, [inMoney]);
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-canvas px-4 py-5 lg:flex">
@@ -74,62 +67,21 @@ function Sidebar() {
       </NavLink>
 
       <nav aria-label="Main" className="mt-6 flex-1 space-y-1 overflow-y-auto">
-        {PRIMARY_NAV.map((item) =>
-          item.to === '/money' ? (
-            <div key={item.to}>
-              <div className="flex items-center gap-1">
-                <NavLink to={item.to} end className={(s) => cn(linkClass(s), 'flex-1')}>
-                  <item.icon aria-hidden className="size-[18px]" />
-                  {item.label}
-                </NavLink>
-                <button
-                  type="button"
-                  aria-label={moneyOpen ? 'Hide Money sections' : 'Show Money sections'}
-                  aria-expanded={moneyOpen}
-                  onClick={() => setMoneyOpen((v) => !v)}
-                  className="flex size-10 items-center justify-center rounded-xl text-ink-3 hover:bg-sunken hover:text-ink"
-                >
-                  <ChevronDown aria-hidden className={cn('size-4 transition-transform', moneyOpen && 'rotate-180')} />
-                </button>
-              </div>
-              {moneyOpen && (
-                <ul className="ml-[21px] mt-1 space-y-0.5 border-l border-line pl-3">
-                  {MONEY_SECTIONS.map((section) => (
-                    <li key={section.key}>
-                      <NavLink
-                        to={section.to}
-                        className={({ isActive }) =>
-                          cn(
-                            'flex h-9 items-center rounded-lg px-3 text-[13px] font-semibold transition-colors',
-                            isActive ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:bg-sunken hover:text-ink',
-                          )
-                        }
-                      >
-                        {section.label}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ) : item.to === '/insights' && isBusiness ? (
-            <div key={item.to} className="space-y-1">
+        {SIDEBAR_NAV.map((item) => (
+          <div key={item.to} className="space-y-1">
+            {/* A business Space has its own reports, just above Insights. */}
+            {item.to === '/insights' && isBusiness && (
               <NavLink to="/business" className={linkClass}>
                 <BriefcaseBusiness aria-hidden className="size-[18px]" />
                 Business
               </NavLink>
-              <NavLink to={item.to} end={item.end} className={linkClass}>
-                <item.icon aria-hidden className="size-[18px]" />
-                {item.label}
-              </NavLink>
-            </div>
-          ) : (
-            <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
+            )}
+            <NavLink to={item.to} end={item.end} className={linkClass}>
               <item.icon aria-hidden className="size-[18px]" />
               {item.label}
             </NavLink>
-          ),
-        )}
+          </div>
+        ))}
       </nav>
 
       <FeedbackButton variant="ghost" className="mt-2 justify-start" />

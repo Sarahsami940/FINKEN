@@ -27,6 +27,7 @@ import { Button, IconButton } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
 import { Field, Input, Select } from '../components/ui/Field';
+import { useEmbedded } from '../components/ui/Hub';
 import { Badge, EmptyState, PageHeader, Segmented } from '../components/ui/Misc';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
@@ -437,6 +438,7 @@ function PeriodNav({ label, onPrev, onNext, onToday }: PeriodNavProps) {
 // ── Page ───────────────────────────────────────────────────────────────────
 
 export function UpcomingPage() {
+  const embedded = useEmbedded();
   const state = useAppState();
   const { openDetail } = useAddFlow();
   const [params, setParams] = useSearchParams();
@@ -541,14 +543,17 @@ export function UpcomingPage() {
 
   return (
     <div>
-      <BackLink to="/money">Money</BackLink>
+      <BackLink to="/">Home</BackLink>
       <PageHeader
         title="Coming up"
         subtitle={`What is expected in ${allSpaces ? 'all your Spaces' : space.name}. Nothing is paid until you confirm it.`}
         action={
-          <Link to="/money/recurring" className="text-sm font-bold text-accent hover:text-accent-strong">
-            Manage recurring
-          </Link>
+          // Inside Plan, Regular payments is the tab right beside this one.
+          !embedded && (
+            <Link to="/plan/bills/regular" className="text-sm font-bold text-accent hover:text-accent-strong">
+              Regular payments
+            </Link>
+          )
         }
       />
 

@@ -187,7 +187,7 @@ export function OwedCard() {
         title="Money owed"
         subtitle="Worked out from what has been paid so far"
         action={
-          <Link to="/money/people" className="shrink-0 text-sm font-bold text-accent hover:text-accent-strong">
+          <Link to="/people/everyone" className="shrink-0 text-sm font-bold text-accent hover:text-accent-strong">
             People
           </Link>
         }

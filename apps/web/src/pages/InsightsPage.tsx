@@ -215,7 +215,7 @@ function SafeToSpendCard() {
         <p className="mt-4 rounded-control bg-positive-soft px-3.5 py-3 text-sm text-ink">
           <span className="money font-bold text-positive">{money(safe.expectedIn)}</span> is expected to come in before {formatDay(safe.until)}. It is not counted here until it
           actually arrives.{' '}
-          <Link to="/money/upcoming?show=in" className="font-bold text-accent hover:text-accent-strong">
+          <Link to="/plan/bills?show=in" className="font-bold text-accent hover:text-accent-strong">
             See what is expected
           </Link>
         </p>
@@ -646,13 +646,13 @@ function Analytics() {
             )}
           </ChartCard>
 
-          <ChartCard title="Budget adherence" subtitle="Each bar is one budget period; the dashed line is the limit" action={<TextLink to="/money/budgets">Budgets</TextLink>}>
+          <ChartCard title="Budget adherence" subtitle="Each bar is one budget period; the dashed line is the limit" action={<TextLink to="/plan/budgets">Budgets</TextLink>}>
             {view.adherence.length === 0 ? (
               <EmptyState
                 icon={Sparkles}
                 title="No budgets yet"
                 message="Set a budget to see how often you stay within it."
-                action={<TextLink to="/money/budgets">Create a budget</TextLink>}
+                action={<TextLink to="/plan/budgets">Create a budget</TextLink>}
                 className="py-6"
               />
             ) : (
@@ -680,7 +680,7 @@ function Analytics() {
             )}
           </ChartCard>
 
-          <ChartCard title="Regular payments" subtitle="Active recurring expenses, as a monthly amount" action={<TextLink to="/money/recurring">Recurring</TextLink>}>
+          <ChartCard title="Regular payments" subtitle="Active recurring expenses, as a monthly amount" action={<TextLink to="/plan/bills/regular">Recurring</TextLink>}>
             {view.recurring.items.length === 0 ? (
               <EmptyState icon={Sparkles} title="No regular payments" message="Add bills and subscriptions to see what they cost each month." className="py-6" />
             ) : (

@@ -4,10 +4,10 @@ import type { Account } from '@finken/domain/types';
 import { ArrowLeft, BriefcaseBusiness, ChevronRight, Pencil, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { MONEY_SECTIONS } from '../app/nav';
 import { Button, IconButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
+import { useEmbedded } from '../components/ui/Hub';
 import { accountIcon } from '../components/ui/icons';
 import { PageHeader } from '../components/ui/Misc';
 import { useSpaceData } from '../data/hooks';
@@ -21,6 +21,9 @@ import { AccountEditor, OwedCard } from './MoneyParts';
 export function BackButton({ fallback = '/' }: { fallback?: string }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const embedded = useEmbedded();
+  // Inside a tab, the tabs are the way around: no Back.
+  if (embedded) return null;
   // The first screen opened in this tab has the key "default": there is nothing in Finken to go back to.
   const canGoBack = location.key !== 'default';
   return (
@@ -36,6 +39,8 @@ export function BackButton({ fallback = '/' }: { fallback?: string }) {
 }
 
 export function BackLink({ to, children }: { to: string; children: string }) {
+  // Inside a tab there is nothing to go back to: the tabs are right above.
+  if (useEmbedded()) return null;
   return (
     <Link to={to} className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-3 hover:text-ink">
       <ArrowLeft aria-hidden className="size-4" />
@@ -56,10 +61,10 @@ export function MoneyPage() {
 
   return (
     <div>
-      <PageHeader title="Money" subtitle={`Where ${space.name} stands, and what to plan for`} />
+      <PageHeader title="Accounts" subtitle={`${space.name}'s bank, cash and wallet balances`} />
 
-      <div className="grid gap-4 xl:grid-cols-5">
-        <Card className="xl:col-span-2">
+      <div className="grid max-w-2xl gap-4">
+        <Card>
           <div className="flex items-center justify-between gap-3">
             <p className="text-[13px] font-semibold text-ink-3">Available money</p>
             <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setEditor({ account: null })}>
@@ -112,25 +117,6 @@ export function MoneyPage() {
             </div>
           )}
         </Card>
-
-        <div className="grid content-start gap-3 sm:grid-cols-2 xl:col-span-3">
-          {MONEY_SECTIONS.map((section) => (
-            <Link
-              key={section.key}
-              to={section.to}
-              className="group flex items-start gap-3.5 rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-line-strong"
-            >
-              <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-strong">
-                <section.icon className="size-5" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="text-[15px] font-bold text-ink">{section.label}</span>
-                <span className="mt-0.5 block text-[13px] leading-snug text-ink-3">{section.summary}</span>
-              </span>
-              <ChevronRight aria-hidden className="mt-2.5 size-4 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-          ))}
-        </div>
       </div>
 
       {space.type === 'business' && (

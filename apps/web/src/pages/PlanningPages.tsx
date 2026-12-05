@@ -296,7 +296,7 @@ export function BudgetsPage() {
 
   return (
     <div>
-      <BackLink to="/money">Money</BackLink>
+      <BackLink to="/">Home</BackLink>
       <PageHeader
         title="Budgets"
         subtitle={`Spending limits for ${space.name}, measured against what you record`}
@@ -742,7 +742,7 @@ export function GoalsPage() {
 
   return (
     <div>
-      <BackLink to="/money">Money</BackLink>
+      <BackLink to="/">Home</BackLink>
       <PageHeader
         title="Goals"
         subtitle={`What ${space.name} is saving towards`}
@@ -1169,7 +1169,7 @@ export function RecurringPage() {
 
   return (
     <div>
-      <BackLink to="/money">Money</BackLink>
+      <BackLink to="/">Home</BackLink>
       <PageHeader
         title="Recurring"
         subtitle={`Regular payments and income in ${space.name}. Nothing is recorded until you confirm it.`}

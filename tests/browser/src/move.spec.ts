@@ -55,6 +55,6 @@ test('pay yourself from Business into Personal, then remove it', async ({ page }
     .first()
     .click();
   await page.getByRole('menuitem', { name: 'Personal' }).click();
-  await expect(page.getByRole('heading', { name: 'Transactions' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Paying myself, test/ })).toHaveCount(0);
 });

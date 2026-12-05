@@ -183,7 +183,7 @@ function Answer({ query, result, onOpen }: { query: SearchQuery; result: SearchR
             title={`No one called “${result.unknownName}”`}
             message="Finken only answers about people you have added in this Space. Check the spelling, or add them from People."
             action={
-              <Link to="/money/people" className="text-sm font-bold text-accent hover:text-accent-strong">
+              <Link to="/people/everyone" className="text-sm font-bold text-accent hover:text-accent-strong">
                 Open People
               </Link>
             }
@@ -263,7 +263,7 @@ function Answer({ query, result, onOpen }: { query: SearchQuery; result: SearchR
             title="Nothing expected"
             message={`No payments or receipts are expected ${period}.`}
             action={
-              <Link to="/money/upcoming" className="text-sm font-bold text-accent hover:text-accent-strong">
+              <Link to="/plan/bills" className="text-sm font-bold text-accent hover:text-accent-strong">
                 Open Coming up
               </Link>
             }
@@ -284,7 +284,7 @@ function Answer({ query, result, onOpen }: { query: SearchQuery; result: SearchR
         <ul className="mt-3 space-y-0.5">
           {result.events.map((e) => (
             <li key={e.key}>
-              <ExpectedRow e={e} people={state.people} currency={result.currency ?? 'PKR'} to="/money/upcoming" />
+              <ExpectedRow e={e} people={state.people} currency={result.currency ?? 'PKR'} to="/plan/bills" />
             </li>
           ))}
         </ul>

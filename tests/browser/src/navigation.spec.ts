@@ -10,13 +10,13 @@ test('back arrows return to the screen before, or to the screen above', async ({
   await enterAsGuest(page);
   const home = page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ });
 
-  // Today, opened by its address, goes back Home.
+  // Old addresses land on their new tab: Today is under Insights now.
   await page.goto('/today');
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(home).toBeVisible();
+  await expect(page).toHaveURL(/\/insights\/today$/);
+  await expect(page.getByRole('link', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
 
-  // Search, from Transactions, returns to Transactions.
-  await page.getByRole('link', { name: 'Transactions' }).first().click();
+  // Search, from Activity, returns to Activity.
+  await page.getByRole('link', { name: 'Activity' }).first().click();
   await page
     .getByRole('link', { name: /Search your money/ })
     .first()
@@ -30,10 +30,8 @@ test('back arrows return to the screen before, or to the screen above', async ({
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(home).toBeVisible();
 
-  // Screens under Money and More go up one level.
+  // Screens under More go up one level. (Plan and People use tabs instead.)
   for (const [path, up, upUrl] of [
-    ['/money/budgets', 'Money', /\/money$/],
-    ['/money/people', 'Money', /\/money$/],
     ['/more/settings', 'More', /\/more$/],
     ['/more/import', 'More', /\/more$/],
   ] as const) {

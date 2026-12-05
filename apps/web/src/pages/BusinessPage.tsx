@@ -266,7 +266,7 @@ function Overview({ dates, now, onTab }: { dates: DateRange; now: string; onTab:
           onClick={() => onTab('owed')}
           hint={view.payables.overdue > 0 ? <span className="font-semibold text-negative">{money(view.payables.overdue)} overdue</span> : 'You still owe suppliers'}
         />
-        <Tile label="Upcoming commitments" amount={view.forecast.outflow} currency={currency} to="/money/upcoming?show=out" hint={`${commitments.length} in the next 30 days`} />
+        <Tile label="Upcoming commitments" amount={view.forecast.outflow} currency={currency} to="/plan/bills?show=out" hint={`${commitments.length} in the next 30 days`} />
         <Tile
           label="Cash in 30 days"
           amount={view.forecast.projected}
@@ -307,14 +307,14 @@ function Overview({ dates, now, onTab }: { dates: DateRange; now: string; onTab:
         </Card>
 
         <Card className="min-w-0">
-          <CardHeader title="Coming up" subtitle="Expected in the next 30 days" action={<TextLink to="/money/upcoming">View all</TextLink>} />
+          <CardHeader title="Coming up" subtitle="Expected in the next 30 days" action={<TextLink to="/plan/bills">View all</TextLink>} />
           {view.forecast.events.length === 0 ? (
             <EmptyState icon={FileText} title="Nothing expected" message="No bills, invoices or repayments are expected in the next 30 days." className="py-6" />
           ) : (
             <ul className="space-y-0.5">
               {view.forecast.events.slice(0, 5).map((e) => (
                 <li key={e.key}>
-                  <ExpectedRow e={e} people={people} currency={currency} to={e.status === 'overdue' ? '/money/upcoming?show=overdue' : '/money/upcoming'} />
+                  <ExpectedRow e={e} people={people} currency={currency} to={e.status === 'overdue' ? '/plan/bills?show=overdue' : '/plan/bills'} />
                 </li>
               ))}
             </ul>
@@ -780,7 +780,7 @@ function Cash({ dates, now }: { dates: DateRange; now: string }) {
             <ul className="mt-3 max-h-80 space-y-0.5 overflow-y-auto">
               {forecast.events.map((e) => (
                 <li key={e.key}>
-                  <ExpectedRow e={e} people={people} currency={currency} to="/money/upcoming" />
+                  <ExpectedRow e={e} people={people} currency={currency} to="/plan/bills" />
                 </li>
               ))}
             </ul>

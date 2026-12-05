@@ -51,7 +51,7 @@ test('can be installed, and opens with no connection', async ({ page, context })
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Money', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Accounts', level: 1 })).toBeVisible();
   // Screens never opened before work too: the whole app was kept.
   await page.goto(`${BUILT_URL}/insights`);
   await expect(page.locator('main')).toContainText(/Insights/);

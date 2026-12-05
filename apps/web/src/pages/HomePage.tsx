@@ -91,7 +91,7 @@ export function HomePage() {
       amount: e.amount,
       urgent: overdue,
       icon: incoming ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />,
-      to: overdue ? '/money/upcoming?show=overdue' : incoming ? '/money/upcoming?show=in' : '/money/upcoming?show=out',
+      to: overdue ? '/plan/bills?show=overdue' : incoming ? '/plan/bills?show=in' : '/plan/bills?show=out',
     };
   }
 
@@ -126,7 +126,7 @@ export function HomePage() {
           <p id="safe-heading" className="text-sm font-semibold text-white/70">
             Safe to spend until {formatDay(view.safe.until)}
           </p>
-          <Link to="/insights" className="mt-1 block">
+          <Link to="/insights/overview" className="mt-1 block">
             <span className={cn('money block text-[34px] font-extrabold leading-tight tracking-tight', view.safe.amount < 0 && 'text-red-300')}>
               {formatMoney(view.safe.amount, currency)}
             </span>
@@ -151,7 +151,7 @@ export function HomePage() {
           <CardHeader
             title="Needs attention"
             subtitle={attention.length > ATTENTION_LIMIT ? `${attention.length} things; the most urgent first` : undefined}
-            action={attention.length > 0 ? <TextLink to="/money/upcoming">Upcoming</TextLink> : undefined}
+            action={attention.length > 0 ? <TextLink to="/plan/bills">Bills</TextLink> : undefined}
           />
           {shown.length === 0 ? (
             <p className="flex items-center gap-2.5 text-sm text-ink-2">

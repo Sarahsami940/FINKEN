@@ -53,7 +53,7 @@ test('usage is counted only after saying yes, and never holds amounts or names',
 
   await page.getByRole('button', { name: 'Share usage' }).click();
   await expect(question).toHaveCount(0);
-  await page.getByRole('link', { name: 'Transactions' }).first().click();
+  await page.getByRole('link', { name: 'Activity' }).first().click();
   await expect(page).toHaveURL(/\/transactions$/);
   await page.getByRole('link', { name: 'Insights' }).first().click();
   await expect(page).toHaveURL(/\/insights$/);
