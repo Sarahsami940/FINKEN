@@ -8,7 +8,7 @@ import { ACCOUNT_URL, enterAsGuest, expectAccessible, INVITE_CODE, openDetails, 
 
 /** Someone new, signed in to the closed beta, with their first Space made. */
 async function newPerson(browser: Browser, email: string, name: string, spaceType: RegExp) {
-  const context = await browser.newContext({ timezoneId: 'Asia/Karachi', locale: 'en-GB' });
+  const context = await browser.newContext({ timezoneId: 'Asia/Karachi', locale: 'en-GB', reducedMotion: 'reduce' });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ACCOUNT_URL });
   const page = await context.newPage();
   await page.goto(ACCOUNT_URL);

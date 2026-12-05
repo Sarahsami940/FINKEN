@@ -314,7 +314,7 @@ export function TransactionForm({ request, onClose, shortcuts, otherActions }: T
                       onClick={() => setSubcategoryId(active ? undefined : s.id)}
                       className={cn(
                         'h-8 rounded-full border px-3 text-[13px] font-semibold transition-colors',
-                        active ? 'border-ink bg-ink text-white' : 'border-line text-ink-2 hover:border-line-strong',
+                        active ? 'border-accent bg-accent text-on-fill' : 'border-line text-ink-2 hover:border-line-strong',
                       )}
                     >
                       {s.name}

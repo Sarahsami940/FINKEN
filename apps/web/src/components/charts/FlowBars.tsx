@@ -49,12 +49,16 @@ export function FlowBars({ buckets, unit, currency, highlight, onSelect, classNa
           const bars = (
             <span key={b.from} className="flex h-full w-full items-end justify-center gap-px sm:gap-0.5">
               <span
-                className={cn('w-full rounded-t-[3px] transition-[height] duration-500 ease-out', many ? 'max-w-2' : 'max-w-4', current ? 'bg-positive/60' : 'bg-positive/30')}
+                className={cn(
+                  'grow-y w-full rounded-t-[3px] transition-[height] duration-500 ease-out',
+                  many ? 'max-w-2' : 'max-w-4',
+                  current ? 'bg-positive/60' : 'bg-positive/30',
+                )}
                 style={{ height: `${b.income > 0 ? Math.max(2, (b.income / max) * 100) : 0}%` }}
               />
               <span
                 className={cn(
-                  'w-full rounded-t-[3px] transition-[height] duration-500 ease-out',
+                  'grow-y w-full rounded-t-[3px] transition-[height] duration-500 ease-out',
                   many ? 'max-w-2' : 'max-w-4',
                   current ? 'bg-accent' : 'bg-accent/40 group-hover:bg-accent/60',
                 )}

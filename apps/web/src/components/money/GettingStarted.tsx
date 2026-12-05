@@ -86,7 +86,7 @@ export function GettingStarted() {
               aria-hidden
               className={cn(
                 'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border',
-                s.done ? 'border-positive bg-positive text-white' : 'border-accent/40 bg-surface',
+                s.done ? 'border-positive bg-positive text-on-fill' : 'border-accent/40 bg-surface',
               )}
             >
               {s.done && <Check className="size-3.5" strokeWidth={3} />}

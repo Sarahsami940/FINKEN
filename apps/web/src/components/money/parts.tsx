@@ -3,10 +3,12 @@ import { DIRECTION, isPrincipal, isSpaceMove, transactionLabel } from '@finken/d
 import { colorOf } from '@finken/domain/palette';
 import type { Account, Category, Transaction } from '@finken/domain/types';
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, HandCoins, Layers, type LucideIcon, RotateCcw, TrendingDown, TrendingUp } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { store } from '../../data/store';
 import { cn } from '../ui/cn';
 import { iconFor } from '../ui/icons';
+import { CountUp } from '../ui/motion';
 
 interface CategoryIconProps {
   icon: string;
@@ -16,9 +18,13 @@ interface CategoryIconProps {
 
 export function CategoryIcon({ icon, color, size = 'md' }: CategoryIconProps) {
   const Icon = iconFor(icon);
-  const { fg, bg } = colorOf(color);
+  const { fg } = colorOf(color);
   return (
-    <span aria-hidden className={cn('flex shrink-0 items-center justify-center rounded-xl', size === 'md' ? 'size-10' : 'size-8')} style={{ background: bg, color: fg }}>
+    <span
+      aria-hidden
+      className={cn('cat-icon flex shrink-0 items-center justify-center rounded-xl', size === 'md' ? 'size-10' : 'size-8')}
+      style={{ '--cat': fg } as CSSProperties}
+    >
       <Icon className={size === 'md' ? 'size-[18px]' : 'size-4'} />
     </span>
   );
@@ -130,7 +136,7 @@ export function SummaryCard({ label, amount, currency, tone = 'neutral', change,
           emphasis ? 'text-white' : tone === 'positive' ? 'text-positive' : tone === 'negative' ? 'text-negative' : 'text-ink',
         )}
       >
-        {formatMoney(amount, currency)}
+        <CountUp value={amount} format={(n) => formatMoney(n, currency)} />
       </span>
       <span className={cn('mt-2 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-xs', emphasis ? 'text-white/70' : 'text-ink-3')}>
         {change != null && Math.abs(change) >= 0.005 && (
@@ -146,8 +152,8 @@ export function SummaryCard({ label, amount, currency, tone = 'neutral', change,
   );
   const cls = cn(
     'block min-w-0 rounded-card border p-4 shadow-card transition-[border-color,transform] duration-150 sm:p-5',
-    emphasis ? 'border-ink bg-ink' : 'border-line bg-surface',
-    to && (emphasis ? 'hover:bg-ink/92' : 'hover:border-line-strong'),
+    emphasis ? 'card-hero border-transparent' : 'glass',
+    to && (emphasis ? 'hover:brightness-110' : 'hover:border-line-strong'),
     className,
   );
   return to ? (

@@ -12,10 +12,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-ink text-white hover:bg-ink/88 active:bg-ink',
-  secondary: 'bg-surface text-ink border border-line hover:border-line-strong hover:bg-canvas',
+  // The one purple action: the same gradient in both themes (docs/DESIGN SPEC.md).
+  primary: 'btn-primary shadow-[0_6px_16px_-6px_rgb(76_43_196/0.55)]',
+  secondary: 'bg-surface text-ink border border-line hover:border-accent/40 hover:bg-accent-soft',
   ghost: 'text-ink-2 hover:bg-sunken hover:text-ink',
-  danger: 'bg-negative text-white hover:bg-negative/90',
+  danger: 'bg-negative text-on-fill hover:bg-negative/90',
 };
 
 const SIZES: Record<Size, string> = {
@@ -29,7 +30,7 @@ export function Button({ variant = 'secondary', size = 'md', icon, block, classN
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center rounded-control font-semibold transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] disabled:opacity-45 disabled:active:scale-100',
+        'press inline-flex items-center justify-center rounded-full font-semibold transition-[background-color,border-color,transform] duration-150 disabled:opacity-45',
         VARIANTS[variant],
         SIZES[size],
         // Block buttons share a row evenly; others keep their natural width.
@@ -57,7 +58,7 @@ export function IconButton({ label, className, children, type = 'button', ...res
       aria-label={label}
       title={label}
       className={cn(
-        'inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-2 transition-colors hover:bg-sunken hover:text-ink disabled:opacity-45',
+        'press inline-flex size-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-sunken hover:text-ink disabled:opacity-45',
         className,
       )}
       {...rest}

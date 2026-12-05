@@ -19,7 +19,7 @@ import { type AuthStep, showStepAddress, stepFromPath } from './paths';
 
 function Wordmark({ className }: { className?: string }) {
   return (
-    <span className={cn('text-[22px] font-extrabold tracking-tight text-ink', className)}>
+    <span className={cn('font-wordmark text-[24px] font-semibold tracking-tight text-ink', className)}>
       finken<span className="text-accent">.</span>
     </span>
   );
@@ -59,7 +59,7 @@ function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () 
       </div>
 
       <div className="hidden p-4 lg:block">
-        <div className="flex h-full flex-col justify-center rounded-[2rem] bg-ink px-14 text-white">
+        <div className="card-hero flex h-full flex-col justify-center rounded-[2rem] px-14">
           <p className="text-sm font-semibold text-white/60">Finken helps you answer</p>
           <ul className="mt-6 space-y-5">
             {QUESTIONS.map((question, i) => (
@@ -133,7 +133,7 @@ function SpaceChoice({ value, onChange }: { value: SpaceType; onChange: (type: S
               active ? 'border-accent ring-3 ring-accent/12' : 'border-line hover:border-line-strong',
             )}
           >
-            <span aria-hidden className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl', active ? 'bg-accent text-white' : 'bg-sunken text-ink-2')}>
+            <span aria-hidden className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl', active ? 'bg-accent text-on-fill' : 'bg-sunken text-ink-2')}>
               <Icon className="size-5" />
             </span>
             <span className="min-w-0 flex-1">
@@ -142,7 +142,7 @@ function SpaceChoice({ value, onChange }: { value: SpaceType; onChange: (type: S
             </span>
             <span
               aria-hidden
-              className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border', active ? 'border-accent bg-accent text-white' : 'border-line-strong')}
+              className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border', active ? 'border-accent bg-accent text-on-fill' : 'border-line-strong')}
             >
               {active && <Check className="size-3.5" strokeWidth={3} />}
             </span>

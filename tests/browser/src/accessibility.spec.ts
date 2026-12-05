@@ -54,6 +54,32 @@ test('every screen inside Finken', async ({ page }) => {
   expect(findings.length, describeFindings(findings)).toBe(0);
 });
 
+test('the main screens in the dark theme', async ({ page }) => {
+  test.setTimeout(180_000);
+  await enterAsGuest(page);
+  await page.evaluate(() => localStorage.setItem('finken:theme', 'dark'));
+  const findings: Finding[] = [];
+  for (const [name, path] of [
+    ['Home (dark)', '/'],
+    ['Activity (dark)', '/transactions'],
+    ['Bills (dark)', '/plan/bills'],
+    ['Budgets (dark)', '/plan/budgets'],
+    ['People (dark)', '/people/everyone'],
+    ['Insights (dark)', '/insights/overview'],
+    ['Settings (dark)', '/more/settings'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await expect(page.locator('main')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    findings.push(...(await scan(page, name)));
+  }
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  findings.push(...(await scan(page, 'Expense form (dark)')));
+  expect(findings.length, describeFindings(findings)).toBe(0);
+});
+
 test('dialogs and the business screen', async ({ page }) => {
   await enterAsGuest(page);
   await page.getByRole('button', { name: 'Add', exact: true }).click();

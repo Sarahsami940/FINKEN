@@ -1,9 +1,10 @@
 import { BriefcaseBusiness, Eye, Info, Plus, RefreshCw, Search, X } from 'lucide-react';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { FeedbackButton } from '../components/beta/Beta';
 import { useAddFlow } from '../components/money/AddFlow';
 import { cn } from '../components/ui/cn';
+import { useSlider } from '../components/ui/slider';
 import { stopTrying, tryingFinken } from '../data/account';
 import { useAppState } from '../data/hooks';
 import { applyUpdate, usePwa } from '../data/pwa';
@@ -15,7 +16,7 @@ import { SpaceSwitcher } from './SpaceSwitcher';
 
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <Link to="/" aria-label="Finken home" className={cn('inline-flex items-baseline text-[22px] font-extrabold tracking-tight text-ink', className)}>
+    <Link to="/" aria-label="Finken home" className={cn('inline-flex items-baseline font-wordmark text-[24px] font-semibold tracking-tight text-ink', className)}>
       finken<span className="text-accent">.</span>
     </Link>
   );
@@ -23,18 +24,21 @@ export function Wordmark({ className }: { className?: string }) {
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors',
-    isActive ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:bg-sunken hover:text-ink',
+    'relative flex h-10 items-center gap-3 rounded-full px-3.5 text-sm font-semibold transition-colors',
+    isActive ? 'bg-accent-soft text-accent-strong' : 'text-ink-2 hover:bg-sunken hover:text-ink',
   );
 
 function Sidebar() {
+  const { pathname } = useLocation();
+  const rail = useRef<HTMLElement>(null);
+  const { box: railBox, animate: railAnimate } = useSlider(rail, 'a[aria-current="page"]', pathname);
   const { openMenu } = useAddFlow();
   const { user, spaces, activeSpaceId } = useAppState();
   const viewOnly = !store.canEdit(activeSpaceId);
   const isBusiness = spaces.find((sp) => sp.id === activeSpaceId)?.type === 'business';
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-canvas px-4 py-5 lg:flex">
+    <aside className="glass fixed inset-y-3 left-3 z-30 hidden w-60 flex-col rounded-sheet border px-4 py-5 shadow-card lg:flex">
       <Wordmark className="px-2" />
 
       <div className="mt-6">
@@ -45,7 +49,7 @@ function Sidebar() {
         <button
           type="button"
           onClick={openMenu}
-          className="mt-4 flex h-11 items-center justify-center gap-2 rounded-control bg-ink text-sm font-bold text-white transition-[background-color,transform] hover:bg-ink/88 active:scale-[0.98]"
+          className="mt-4 flex h-11 items-center justify-center gap-2 press btn-primary rounded-full text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgb(76_43_196/0.55)] transition-[background-color,transform] active:scale-[0.98]"
         >
           <Plus aria-hidden className="size-[18px]" strokeWidth={2.5} />
           Add
@@ -66,7 +70,19 @@ function Sidebar() {
         <kbd className="rounded border border-line px-1.5 text-[11px] font-semibold text-ink-3">/</kbd>
       </NavLink>
 
-      <nav aria-label="Main" className="mt-6 flex-1 space-y-1 overflow-y-auto">
+      <nav ref={rail} aria-label="Main" className="relative mt-6 flex-1 space-y-1 overflow-y-auto">
+        {/* The bar beside the active item slides to the new one (450ms). */}
+        {railBox && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute left-0 top-0 z-10 w-1 rounded-full bg-accent"
+            style={{
+              height: railBox.h - 16,
+              transform: `translateY(${railBox.y + 8}px)`,
+              transition: railAnimate ? 'transform 450ms var(--ease-slide), height 450ms var(--ease-slide)' : 'none',
+            }}
+          />
+        )}
         {SIDEBAR_NAV.map((item) => (
           <div key={item.to} className="space-y-1">
             {/* A business Space has its own reports, just above Insights. */}
@@ -103,7 +119,7 @@ function Sidebar() {
 
 function MobileHeader() {
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-line bg-canvas/90 px-4 backdrop-blur-md lg:hidden">
+    <header className="glass sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b px-4 lg:hidden">
       <Wordmark className="text-xl" />
       <div className="flex min-w-0 items-center gap-1.5">
         <Link to="/search" aria-label="Search your money" className="flex size-10 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-sunken hover:text-ink">
@@ -134,8 +150,9 @@ function useSearchShortcut() {
 
 function PageLoading() {
   return (
-    <div role="status" aria-label="Loading" className="flex justify-center py-24">
-      <span className="size-6 animate-spin rounded-full border-2 border-line border-t-accent" />
+    // Appears only after 150ms, so a page that opens quickly never flashes it.
+    <div role="status" aria-label="Loading" className="loader-delay flex justify-center py-24">
+      <span className="size-7 animate-spin rounded-full border-[3px] border-accent/20 border-t-accent" />
     </div>
   );
 }
@@ -151,12 +168,12 @@ function BottomNav() {
           type="button"
           aria-label="Add"
           onClick={openMenu}
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-ink text-white shadow-raised transition-transform active:scale-95 lg:hidden"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center press btn-primary rounded-full text-white shadow-[0_10px_24px_-8px_rgb(76_43_196/0.7)] lg:hidden"
         >
           <Plus aria-hidden className="size-6" strokeWidth={2.5} />
         </button>
       )}
-      <nav aria-label="Main" className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur-md lg:hidden">
+      <nav aria-label="Main" className="glass-strong safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-glass-edge lg:hidden">
         <ul className="mx-auto flex h-16 max-w-lg items-stretch">
           {PRIMARY_NAV.map((item) => (
             <li key={item.to} className="flex-1">
@@ -204,7 +221,7 @@ function UpdateNotice() {
       <p className="min-w-0 flex-1 text-sm text-ink-2">
         <strong className="font-bold text-ink">A new version of Finken is ready.</strong> Everything you have saved stays as it is.
       </p>
-      <button type="button" onClick={applyUpdate} className="shrink-0 rounded-control bg-ink px-3.5 py-2 text-sm font-bold text-white hover:bg-ink/88">
+      <button type="button" onClick={applyUpdate} className="shrink-0 rounded-full bg-ink px-3.5 py-2 text-sm font-bold text-on-fill hover:bg-ink/88">
         Reload
       </button>
     </div>
@@ -291,19 +308,31 @@ export function AppShell() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+  // Entrances play while a section has just arrived, then stop, so later changes do not animate (spec: page-motion).
+  const section = pathname.split('/')[1] ?? '';
+  const [arriving, setArriving] = useState(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: replays on a change of section only
+  useEffect(() => {
+    setArriving(true);
+    const done = window.setTimeout(() => setArriving(false), 1600);
+    return () => window.clearTimeout(done);
+  }, [section]);
 
   return (
     <div className="min-h-dvh">
       <Sidebar />
       <MobileHeader />
-      <main className="px-4 pb-32 pt-6 sm:px-6 lg:ml-64 lg:px-10 lg:pb-16 lg:pt-10">
+      <main data-motion={arriving ? 'on' : 'off'} className="px-4 pb-32 pt-6 sm:px-6 lg:ml-[16.5rem] lg:px-10 lg:pb-16 lg:pt-10">
         <div className="mx-auto max-w-6xl">
           <UpdateNotice />
           <ViewOnlyNotice />
           <StorageNotice />
           <GuestNotice />
           <Suspense fallback={<PageLoading />}>
-            <Outlet />
+            {/* Keyed by section, so moving between tabs inside Plan or People slides rather than reloads. */}
+            <div key={section} className="page-enter">
+              <Outlet />
+            </div>
           </Suspense>
         </div>
       </main>

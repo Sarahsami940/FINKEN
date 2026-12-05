@@ -31,13 +31,13 @@ export function MonthlyBars({ data, currency, showIncome = false, onSelect, clas
               <span className="flex w-full flex-1 items-end justify-center gap-1">
                 {showIncome && (
                   <span
-                    className="w-full max-w-5 rounded-t-md bg-positive/25 transition-[height] duration-500 ease-out"
+                    className="grow-y w-full max-w-5 rounded-t-md bg-positive/25 transition-[height] duration-500 ease-out"
                     style={{ height: `${Math.max(2, (point.income / max) * 100)}%` }}
                   />
                 )}
                 <span
                   className={cn(
-                    'w-full rounded-t-md transition-[height,background-color] duration-500 ease-out',
+                    'grow-y w-full rounded-t-md transition-[height,background-color] duration-500 ease-out',
                     showIncome ? 'max-w-5' : 'max-w-10',
                     latest ? 'bg-accent' : 'bg-accent/25 group-hover:bg-accent/45',
                   )}

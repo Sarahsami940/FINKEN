@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F5F4F0" />
+    <meta name="theme-color" content="#ECEBF2" />
     <meta name="description" content="Finken — Your Money, Made Simple." />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
@@ -13,9 +13,31 @@
     <meta name="apple-mobile-web-app-title" content="Finken" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Finken</title>
+    <script>
+      // The theme, before the first paint, so a dark screen never flashes white. Light unless chosen otherwise.
+      (() => {
+        var choice = 'light';
+        try {
+          choice = localStorage.getItem('finken:theme') || 'light';
+        } catch {}
+        var dark = choice === 'dark' || (choice === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0B0912' : '#ECEBF2');
+      })();
+    </script>
+    <style>
+      /* Shown until the app has loaded. */
+      html { background: #ecebf2; }
+      html.dark { background: #0b0912; }
+      .boot { position: fixed; inset: 0; display: grid; place-items: center; }
+      .boot span { width: 28px; height: 28px; border-radius: 9999px; border: 3px solid rgb(85 48 208 / 0.18); border-top-color: #5530d0; animation: boot-spin 0.8s linear infinite; }
+      html.dark .boot span { border-color: rgb(176 155 255 / 0.2); border-top-color: #b09bff; }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .boot span { animation-duration: 2.4s; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" role="status" aria-label="Loading Finken"><span></span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

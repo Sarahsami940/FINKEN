@@ -336,7 +336,7 @@ function Feed() {
             onClick={() => setSection(s.value)}
             className={cn(
               'h-8 rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
-              section === s.value ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
+              section === s.value ? 'border-accent bg-accent text-on-fill' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
             )}
           >
             {s.label}

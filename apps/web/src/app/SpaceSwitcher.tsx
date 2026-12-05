@@ -12,7 +12,7 @@ import { store } from '../data/store';
 export function SpaceGlyph({ space, size = 'md' }: { space: Pick<Space, 'icon'>; size?: 'sm' | 'md' }) {
   const Icon = iconFor(space.icon);
   return (
-    <span aria-hidden className={cn('flex shrink-0 items-center justify-center rounded-lg bg-accent text-white', size === 'md' ? 'size-9' : 'size-7')}>
+    <span aria-hidden className={cn('flex shrink-0 items-center justify-center rounded-lg bg-accent text-on-fill', size === 'md' ? 'size-9' : 'size-7')}>
       <Icon className={size === 'md' ? 'size-[18px]' : 'size-4'} />
     </span>
   );

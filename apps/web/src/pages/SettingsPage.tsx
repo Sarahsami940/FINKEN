@@ -6,7 +6,7 @@ import { SecurityCard } from '../components/beta/SecurityCard';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { Field, Input, Select } from '../components/ui/Field';
-import { Badge, PageHeader } from '../components/ui/Misc';
+import { Badge, PageHeader, Segmented } from '../components/ui/Misc';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { account, stopTrying, tryingFinken, useProfile } from '../data/account';
@@ -16,6 +16,7 @@ import { turnOffReminders, turnOnReminders, useReminders } from '../data/reminde
 import { leaveFinken, unsentChanges } from '../data/session';
 import { store } from '../data/store';
 import type { SyncStatus } from '../data/sync';
+import { setTheme, useTheme } from '../data/theme';
 import { track } from '../data/usage';
 import { PrototypeNotice, RegisterForm } from '../onboarding/AuthForms';
 import { MoveData } from '../onboarding/MoveData';
@@ -200,6 +201,27 @@ function BetaCard() {
   );
 }
 
+/** Light, dark, or the same as this device. */
+function AppearanceCard() {
+  const theme = useTheme();
+  return (
+    <Card>
+      <CardHeader title="Appearance" subtitle="Saved on this device." />
+      <Segmented
+        label="Theme"
+        value={theme}
+        onChange={setTheme}
+        options={[
+          { value: 'light', label: 'Light' },
+          { value: 'dark', label: 'Dark' },
+          { value: 'system', label: 'Same as device' },
+        ]}
+        className="flex w-full"
+      />
+    </Card>
+  );
+}
+
 export function SettingsPage() {
   const { user, persistent, transactions, spaces } = useAppState();
   const toast = useToast();
@@ -287,6 +309,7 @@ export function SettingsPage() {
       <BackLink to="/more">More</BackLink>
       <PageHeader title="Settings and profile" />
       <div className="grid max-w-3xl gap-4">
+        <AppearanceCard />
         <Card>
           <CardHeader
             title="Profile"

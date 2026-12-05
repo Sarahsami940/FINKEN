@@ -24,7 +24,17 @@ export default defineConfig({
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { ...devices['Desktop Chrome'], baseURL: LOCAL_URL, channel, trace: 'retain-on-failure', screenshot: 'only-on-failure', timezoneId: 'Asia/Karachi', locale: 'en-GB' },
+  use: {
+    ...devices['Desktop Chrome'],
+    baseURL: LOCAL_URL,
+    channel,
+    // Counting and fading would make values and contrast depend on timing; this also checks the reduced-motion path.
+    contextOptions: { reducedMotion: 'reduce' },
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    timezoneId: 'Asia/Karachi',
+    locale: 'en-GB',
+  },
   webServer: [
     // A closed beta, as in production: helpers.INVITE_CODE lets people in.
     {

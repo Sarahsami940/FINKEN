@@ -17,6 +17,7 @@ import { TransactionItem } from '../components/money/parts';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
+import { CountUp, SplitTitle } from '../components/ui/motion';
 import { useAppState, useSpaceData } from '../data/hooks';
 
 function greeting(): string {
@@ -116,22 +117,21 @@ export function HomePage() {
       <header className="mb-5">
         <p className="text-sm font-medium text-ink-3">{formatFullDate(now)}</p>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink sm:text-[28px]">
-          {greeting()}
-          {user?.name ? `, ${user.name}` : ''}
+          <SplitTitle text={`${greeting()}${user?.name ? `, ${user.name}` : ''}`} />
         </h1>
       </header>
 
-      <div className="space-y-4">
+      <div className="rise-group space-y-4">
         <GettingStarted />
 
         {/* 1. What can I spend? */}
-        <section className="rounded-card bg-ink p-5 text-white shadow-card sm:p-6" aria-labelledby="safe-heading">
+        <section className="card-hero rounded-card p-5 sm:p-6" aria-labelledby="safe-heading">
           <p id="safe-heading" className="text-sm font-semibold text-white/70">
             Safe to spend until {formatDay(view.safe.until)}
           </p>
           <Link to="/insights/overview" className="mt-1 block">
             <span className={cn('money block text-[34px] font-extrabold leading-tight tracking-tight', view.safe.amount < 0 && 'text-red-300')}>
-              {formatMoney(view.safe.amount, currency)}
+              <CountUp value={view.safe.amount} format={(n) => formatMoney(n, currency)} />
             </span>
           </Link>
           <p className="mt-1 text-[13px] leading-relaxed text-white/60">After bills, repayments, budgets and savings. Expected income isn't counted.</p>
@@ -140,11 +140,15 @@ export function HomePage() {
               <span className="block text-xs font-semibold text-white/60">
                 You have · {view.accountCount} {view.accountCount === 1 ? 'account' : 'accounts'}
               </span>
-              <span className="money block text-lg font-bold">{formatMoney(view.available, currency)}</span>
+              <span className="money block text-lg font-bold">
+                <CountUp value={view.available} format={(n) => formatMoney(n, currency)} />
+              </span>
             </Link>
             <Link to={transactionsLink(monthRange(now), { type: 'expense' })} className="block rounded-control hover:bg-white/5">
               <span className="block text-xs font-semibold text-white/60">{isBusiness ? 'Expenses' : 'Spent'} this month</span>
-              <span className="money block text-lg font-bold">{formatMoney(view.spentThisMonth, currency)}</span>
+              <span className="money block text-lg font-bold">
+                <CountUp value={view.spentThisMonth} format={(n) => formatMoney(n, currency)} />
+              </span>
             </Link>
           </div>
         </section>

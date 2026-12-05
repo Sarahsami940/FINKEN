@@ -1,46 +1,79 @@
 @import "tailwindcss";
 @import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource/quicksand/600.css";
 
 /*
- * Finken design tokens.
- * One warm neutral canvas, dark ink text, a single cobalt accent, and a
- * consistent green/red pair for money coming in and going out.
+ * Finken design tokens (docs/DESIGN SPEC.md, with purple in place of the
+ * spec's ocean blue, and glass surfaces).
+ *
+ * - Purple means action: buttons, the active tab, links, focus and progress.
+ *   Everything else stays neutral.
+ * - Light and dark are equal: every colour below has a dark value under
+ *   :root.dark, and components never branch on the theme.
+ * - Surfaces are frosted glass over a softly lit page. They stay opaque
+ *   enough that all text keeps at least 4.5:1, measured over the brightest
+ *   part of the glow.
  */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-wordmark: "Quicksand", "Plus Jakarta Sans Variable", ui-sans-serif, sans-serif;
 
-  --color-canvas: #f5f4f0;
-  --color-surface: #ffffff;
-  --color-sunken: #efede7;
-  --color-line: #e5e2da;
-  --color-line-strong: #d3cfc5;
+  /* Brand purple: the same in both themes (the primary button, the featured card). */
+  --color-brand-950: #1e0f4a;
+  --color-brand-800: #33198a;
+  --color-brand-700: #4c2bc4;
+  --color-brand-600: #6240e0;
+  --color-brand-400: #9b83f5;
 
-  --color-ink: #17191e;
-  --color-ink-2: #474b54;
-  --color-ink-3: #646973;
+  /* Theme roles. */
+  --color-page: #ecebf2;
+  --color-canvas: #f5f4f9;
+  --color-surface: rgb(255 255 255 / 0.74);
+  --color-surface-strong: rgb(255 255 255 / 0.92);
+  --color-sunken: #eceaf3;
+  --color-line: #e2dfeb;
+  --color-line-strong: #cfcadd;
+  --color-glass-edge: rgb(206 199 226 / 0.75);
 
-  --color-accent: #2f45c5;
-  --color-accent-strong: #2437a3;
-  --color-accent-soft: #e9ecfc;
+  --color-ink: #14121f;
+  --color-ink-2: #45425a;
+  --color-ink-3: #5e5b72;
+  /* Text on any solid fill (purple, green, red, ink): white in light, near-black in dark. */
+  --color-on-fill: #ffffff;
 
-  --color-positive: #16794f;
-  --color-positive-soft: #e1f2e9;
-  --color-negative: #bd382e;
-  --color-negative-soft: #fae7e4;
-  --color-warning: #94590a;
-  --color-warning-soft: #f8eedb;
+  --color-accent: #5530d0;
+  --color-accent-strong: #3d1f9e;
+  --color-accent-soft: #eee9fd;
 
-  --radius-control: 0.75rem;
+  --color-positive: #1c7347;
+  --color-positive-soft: #e2f3e9;
+  --color-negative: #c0352b;
+  --color-negative-soft: #fbe6e3;
+  --color-warning: #7a5a00;
+  --color-warning-soft: #f6eed8;
+
+  /* Icons in a toast, which is ink coloured (dark in light mode, light in dark). */
+  --color-toast-positive: #8fe0b6;
+  --color-toast-negative: #ffb4a8;
+
+  --radius-control: 0.875rem;
   --radius-card: 1.25rem;
   --radius-sheet: 1.5rem;
 
-  --shadow-card: 0 1px 2px rgb(23 25 30 / 0.04), 0 1px 1px rgb(23 25 30 / 0.02);
-  --shadow-raised: 0 8px 24px -6px rgb(23 25 30 / 0.12), 0 2px 6px rgb(23 25 30 / 0.05);
-  --shadow-overlay: 0 24px 60px -12px rgb(23 25 30 / 0.28);
+  --shadow-card: 0 1px 2px rgb(30 15 74 / 0.05), 0 8px 24px -12px rgb(30 15 74 / 0.12);
+  --shadow-raised: 0 10px 30px -8px rgb(30 15 74 / 0.22), 0 2px 6px rgb(30 15 74 / 0.06);
+  --shadow-overlay: 0 28px 70px -16px rgb(30 15 74 / 0.4);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-slide: cubic-bezier(0.32, 0.72, 0, 1);
 
   --animate-fade-in: fade-in 160ms ease-out;
   --animate-sheet-in: sheet-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
   --animate-pop-in: pop-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-dialog-in: dialog-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-dialog-out: dialog-out 140ms ease-in forwards;
 
   @keyframes fade-in {
     from {
@@ -59,6 +92,54 @@
       transform: translateY(-4px) scale(0.98);
     }
   }
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @keyframes dialog-out {
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+}
+
+/* Dark: the same roles, new values. */
+:root.dark {
+  color-scheme: dark;
+  --color-page: #0b0912;
+  --color-canvas: #110e1b;
+  --color-surface: rgb(28 23 44 / 0.68);
+  --color-surface-strong: rgb(30 25 47 / 0.94);
+  --color-sunken: #241f35;
+  --color-line: #2f2943;
+  --color-line-strong: #403858;
+  --color-glass-edge: rgb(255 255 255 / 0.08);
+
+  --color-ink: #ece9f7;
+  --color-ink-2: #c4bfd8;
+  --color-ink-3: #a29cba;
+  --color-on-fill: #120e1d;
+
+  --color-accent: #b09bff;
+  --color-accent-strong: #cdbfff;
+  --color-accent-soft: #2a2050;
+
+  --color-positive: #4fbf82;
+  --color-positive-soft: #173324;
+  --color-negative: #f2766b;
+  --color-negative-soft: #3a1d1f;
+  --color-warning: #e2ac40;
+  --color-warning-soft: #352a12;
+
+  --color-toast-positive: #1c7347;
+  --color-toast-negative: #c0352b;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px -14px rgb(0 0 0 / 0.6);
+  --shadow-raised: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+  --shadow-overlay: 0 30px 80px -16px rgb(0 0 0 / 0.75);
 }
 
 @layer base {
@@ -67,14 +148,38 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-canvas font-sans text-ink antialiased;
+    @apply bg-page font-sans text-ink antialiased;
     font-feature-settings: "ss01";
+    text-rendering: optimizeLegibility;
+    min-height: 100dvh;
+  }
+  /* The light behind the glass: two soft purple glows, fixed so they do not scroll. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(60rem 40rem at 0% 0%, rgb(124 92 255 / 0.22), transparent 60%), radial-gradient(50rem 36rem at 100% 100%, rgb(196 120 255 / 0.16), transparent 60%);
+  }
+  :root.dark body::before {
+    background: radial-gradient(60rem 40rem at 0% 0%, rgb(98 64 224 / 0.28), transparent 60%), radial-gradient(50rem 36rem at 100% 100%, rgb(150 70 220 / 0.18), transparent 60%);
+  }
+  h1,
+  h2 {
+    letter-spacing: -0.02em;
   }
   button {
     cursor: pointer;
   }
   button:disabled {
     cursor: not-allowed;
+  }
+  /* Fields show focus with their own border (see Field.tsx); everything else gets the outline. */
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
   }
   :focus-visible {
     outline: 2px solid var(--color-accent);
@@ -90,7 +195,162 @@
   }
 }
 
+@layer components {
+  /* Frosted glass: cards, bars, sheets. Falls back to a solid surface where blur is not supported. */
+  .glass {
+    background-color: var(--color-surface);
+    border-color: var(--color-glass-edge);
+    backdrop-filter: blur(18px) saturate(1.5);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  }
+  .glass-strong {
+    background-color: var(--color-surface-strong);
+    backdrop-filter: blur(24px) saturate(1.5);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass,
+    .glass-strong {
+      background-color: var(--color-surface-strong);
+    }
+  }
+
+  /* The one featured surface on a screen: deep purple, a glow and two rings. The same in both themes. */
+  .card-hero {
+    position: relative;
+    overflow: hidden;
+    color: #fff;
+    background: linear-gradient(135deg, var(--color-brand-700), var(--color-brand-950));
+    box-shadow:
+      0 18px 40px -16px rgb(76 43 196 / 0.6),
+      inset 0 1px 0 rgb(255 255 255 / 0.12);
+  }
+  .card-hero::before,
+  .card-hero::after {
+    content: "";
+    position: absolute;
+    border-radius: 9999px;
+    pointer-events: none;
+    border: 1px solid rgb(255 255 255 / 0.12);
+  }
+  .card-hero::before {
+    width: 22rem;
+    height: 22rem;
+    right: -9rem;
+    top: -11rem;
+    background: radial-gradient(circle, rgb(155 131 245 / 0.35), transparent 65%);
+  }
+  .card-hero::after {
+    width: 14rem;
+    height: 14rem;
+    right: -4rem;
+    top: -6rem;
+  }
+  .card-hero > * {
+    position: relative;
+  }
+
+  /* The primary action: a purple pill, darker at the bottom. */
+  .btn-primary {
+    color: #fff;
+    background-image: linear-gradient(180deg, var(--color-brand-700), var(--color-brand-950));
+  }
+  .btn-primary:hover {
+    background-image: linear-gradient(180deg, var(--color-brand-600), var(--color-brand-800));
+  }
+
+  /* A category's icon tile: a soft wash of its own colour, which suits both themes. */
+  .cat-icon {
+    color: var(--cat);
+    background-color: color-mix(in srgb, var(--cat) 14%, transparent);
+  }
+  :root.dark .cat-icon {
+    color: color-mix(in srgb, var(--cat) 62%, white);
+    background-color: color-mix(in srgb, var(--cat) 24%, transparent);
+  }
+}
+
+/*
+ * Motion (spec section 8): it explains a change, then stops.
+ * Entrances play only while the page has just arrived (data-motion="on" on
+ * <main>, cleared after 1.6s), never when data refreshes later.
+ */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes letter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes loader-in {
+  from {
+    opacity: 0;
+  }
+}
 @layer utilities {
+  .page-enter {
+    animation: rise 400ms var(--ease-out-soft) both;
+  }
+  [data-motion="on"] .rise,
+  [data-motion="on"] .rise-group > * {
+    animation: rise 540ms var(--ease-out-soft) both;
+  }
+  [data-motion="on"] .rise-group > :nth-child(2) {
+    animation-delay: 55ms;
+  }
+  [data-motion="on"] .rise-group > :nth-child(3) {
+    animation-delay: 110ms;
+  }
+  [data-motion="on"] .rise-group > :nth-child(4) {
+    animation-delay: 165ms;
+  }
+  [data-motion="on"] .rise-group > :nth-child(5) {
+    animation-delay: 220ms;
+  }
+  [data-motion="on"] .rise-group > :nth-child(6) {
+    animation-delay: 275ms;
+  }
+  [data-motion="on"] .rise-group > :nth-child(n + 7) {
+    animation-delay: 330ms;
+  }
+  .letter {
+    display: inline-block;
+    white-space: pre;
+    animation: letter-rise 600ms var(--ease-out-soft) both;
+  }
+  [data-motion="on"] .grow-x {
+    transform-origin: left;
+    animation: grow-x 800ms var(--ease-out-soft) both;
+  }
+  [data-motion="on"] .grow-y {
+    transform-origin: bottom;
+    animation: grow-y 800ms var(--ease-out-soft) both;
+  }
+  .loader-delay {
+    animation: loader-in 200ms ease-out 150ms both;
+  }
+  .press {
+    transition: transform 150ms ease-out;
+  }
+  .press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
   /* Money is always set in tabular figures so columns of numbers align. */
   .money {
     font-variant-numeric: tabular-nums;

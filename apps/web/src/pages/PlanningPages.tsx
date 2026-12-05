@@ -513,7 +513,7 @@ function GoalEditor({ spaceId, currency, goal, onClose }: { spaceId: ID; currenc
                 onClick={() => setIcon(key)}
                 className={cn(
                   'flex size-10 items-center justify-center rounded-xl border transition-colors',
-                  active ? 'border-accent bg-accent text-white' : 'border-line text-ink-2 hover:border-line-strong',
+                  active ? 'border-accent bg-accent text-on-fill' : 'border-line text-ink-2 hover:border-line-strong',
                 )}
               >
                 <Icon aria-hidden className="size-[18px]" />

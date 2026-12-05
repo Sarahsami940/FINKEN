@@ -411,7 +411,7 @@ function Contacts({ dates, now }: { dates: DateRange; now: string }) {
             onClick={() => setFilter(f.value)}
             className={cn(
               'h-8 rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
-              filter === f.value ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
+              filter === f.value ? 'border-accent bg-accent text-on-fill' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
             )}
           >
             {f.label}
@@ -875,7 +875,7 @@ function Reports({ dates, now }: { dates: DateRange; now: string }) {
             onClick={() => setKey(r.key)}
             className={cn(
               'h-8 rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
-              key === r.key ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
+              key === r.key ? 'border-accent bg-accent text-on-fill' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
             )}
           >
             {r.label}

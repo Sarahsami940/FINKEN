@@ -611,7 +611,7 @@ export function SplitForm({ expense, onClose }: { expense: Transaction; onClose:
                   onClick={() => toggle(p.id)}
                   className={cn(
                     'h-9 rounded-full border px-3.5 text-sm font-semibold transition-colors',
-                    active ? 'border-ink bg-ink text-white' : 'border-line text-ink-2 hover:border-line-strong',
+                    active ? 'border-accent bg-accent text-on-fill' : 'border-line text-ink-2 hover:border-line-strong',
                   )}
                 >
                   {p.name}

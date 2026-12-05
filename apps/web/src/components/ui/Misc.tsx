@@ -1,7 +1,9 @@
 import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { cn } from './cn';
 import { useEmbedded } from './Hub';
+import { SplitTitle } from './motion';
+import { SliderPill, useSlider } from './slider';
 
 interface EmptyStateProps {
   icon: LucideIcon;
@@ -43,7 +45,7 @@ export function ProgressBar({ value, color = 'var(--color-accent)', label, class
       aria-valuemax={100}
       className={cn('h-1.5 overflow-hidden rounded-full bg-sunken', className)}
     >
-      <div className="h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: `${pct}%`, background: color }} />
+      <div className="grow-x h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: `${pct}%`, background: color }} />
     </div>
   );
 }
@@ -58,8 +60,11 @@ interface SegmentedProps<T extends string> {
 
 /** Compact single-choice control for 2–4 options. */
 export function Segmented<T extends string>({ value, onChange, options, label, className }: SegmentedProps<T>) {
+  const track = useRef<HTMLDivElement>(null);
+  const { box, animate } = useSlider(track, '[aria-checked="true"]', value);
   return (
-    <div role="radiogroup" aria-label={label} className={cn('inline-flex rounded-control bg-sunken p-1', className)}>
+    <div ref={track} role="radiogroup" aria-label={label} className={cn('relative inline-flex rounded-full bg-sunken p-1', className)}>
+      <SliderPill box={box} animate={animate} className="btn-primary rounded-full shadow-[0_4px_12px_-4px_rgb(76_43_196/0.55)]" />
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -70,8 +75,8 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
             aria-checked={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'h-9 flex-1 whitespace-nowrap rounded-[0.55rem] px-3.5 text-sm font-semibold transition-colors',
-              active ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink',
+              'relative z-10 h-9 flex-1 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold transition-colors duration-200',
+              active ? 'text-white' : 'text-ink-2 hover:text-ink',
             )}
           >
             {option.label}
@@ -118,7 +123,9 @@ export function PageHeader({ title, subtitle, action }: PageHeaderProps) {
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-[28px]">{title}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-[28px]">
+          <SplitTitle text={title} />
+        </h1>
         {subtitle && <p className="mt-1 text-[15px] text-ink-3">{subtitle}</p>}
       </div>
       {action}

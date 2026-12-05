@@ -69,7 +69,7 @@ test('the Plans page says what each plan adds, and that everything is included h
 });
 
 async function newPerson(browser: Browser, email: string, name: string, spaceType: RegExp) {
-  const context = await browser.newContext({ timezoneId: 'Asia/Karachi', locale: 'en-GB' });
+  const context = await browser.newContext({ timezoneId: 'Asia/Karachi', locale: 'en-GB', reducedMotion: 'reduce' });
   const page = await context.newPage();
   await page.goto(ACCOUNT_URL);
   await signUp(page, email, name);
