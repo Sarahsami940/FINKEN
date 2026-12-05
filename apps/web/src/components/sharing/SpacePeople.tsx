@@ -156,7 +156,7 @@ export function SpacePeopleDialog({ space, onClose }: { space: Space; onClose: (
                     className="h-9 w-32 text-sm"
                   >
                     <option value="editor">Can edit</option>
-                    <option value="accountant">Accountant</option>
+                    {(space.type === 'business' || m.role === 'accountant') && <option value="accountant">Accountant</option>}
                     <option value="viewer">Can view</option>
                   </Select>
                   <IconButton label={`Remove ${m.name || 'them'}`} onClick={() => setRemoving(m)} className="hover:bg-negative-soft hover:text-negative">
@@ -185,7 +185,8 @@ export function SpacePeopleDialog({ space, onClose }: { space: Space; onClose: (
               {(id) => (
                 <Select id={id} value={role} onChange={(e) => setRole(e.target.value as 'editor' | 'accountant' | 'viewer')}>
                   <option value="editor">Add and change records</option>
-                  <option value="accountant">Review as an accountant</option>
+                  {/* An accountant reviews a business's books; elsewhere the choice only gets in the way. */}
+                  {space.type === 'business' && <option value="accountant">Review as an accountant</option>}
                   <option value="viewer">View only</option>
                 </Select>
               )}

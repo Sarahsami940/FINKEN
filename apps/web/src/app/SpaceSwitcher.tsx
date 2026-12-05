@@ -29,7 +29,8 @@ export function SpaceSwitcher({ variant }: SpaceSwitcherProps) {
   const toast = useToast();
   const active = spaces.find((s) => s.id === activeSpaceId);
   const available = spaces.filter((s) => s.status === 'active');
-  if (!active) return null;
+  // With one Space there is nothing to switch to: More > Spaces is where a second one is made.
+  if (!active || available.length < 2) return null;
 
   return (
     <Dropdown

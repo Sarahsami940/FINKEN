@@ -65,10 +65,10 @@ const HORIZONS = [
 
 const KIND_LABEL: Record<EventKind, string> = {
   income: 'Expected income',
-  bill: 'Recurring payment',
+  bill: 'Regular payment',
   instalment: 'Loan instalment',
-  'to-receive': 'To receive',
-  'to-pay': 'To pay',
+  'to-receive': 'Owed to you',
+  'to-pay': 'You owe',
 };
 
 const ALL_SPACES = 'all';

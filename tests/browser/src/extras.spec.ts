@@ -196,3 +196,40 @@ async function signUpForm(page: Page, email: string, name: string) {
   await page.getByLabel('Type the password again').fill(TEST_PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
 }
+
+test('a new account gets three first steps that tick themselves off, and nothing it does not need yet', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { context, page } = await newPerson(browser, 'first-steps@example.com', 'Hina', /Personal/);
+  const steps = page.getByRole('region', { name: 'Getting started' });
+  await expect(steps).toContainText('0 of 3 done');
+  // One Space: nothing to switch between yet.
+  await expect(page.getByRole('button', { name: /Switch Space/ })).toHaveCount(0);
+  await expectAccessible(page, 'Getting started');
+
+  await steps.getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('dialog').getByLabel('Amount', { exact: true }).fill('450');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(steps).toContainText('1 of 3 done');
+
+  await steps.getByRole('link', { name: 'Accounts' }).click();
+  await expect(page.getByRole('heading', { name: 'Accounts', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Home' }).first().click();
+  await expect(steps).toContainText('2 of 3 done');
+
+  // Sharing a Personal Space offers no accountant: that is for a business's books.
+  await page.goto(`${ACCOUNT_URL}/more/spaces`);
+  await page.getByRole('button', { name: /^Share / }).click();
+  const people = page.getByRole('dialog', { name: /^People in / });
+  await expect(people.getByLabel('They will be able to').locator('option')).toHaveText(['Add and change records', 'View only']);
+  await people.getByRole('button', { name: 'Close' }).click();
+
+  await page.goto(`${ACCOUNT_URL}/plan/budgets`);
+  await page.getByRole('button', { name: 'New budget' }).first().click();
+  await page.getByRole('dialog').getByLabel('Amount', { exact: true }).fill('20000');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create budget' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto(ACCOUNT_URL);
+  await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Getting started' })).toHaveCount(0);
+  await context.close();
+});

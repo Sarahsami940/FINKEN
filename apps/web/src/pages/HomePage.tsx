@@ -12,6 +12,7 @@ import { UsageQuestion } from '../components/beta/Beta';
 import { useAddFlow } from '../components/money/AddFlow';
 import { ALERT_STYLE } from '../components/money/budgetStyle';
 import { TextLink } from '../components/money/DashboardParts';
+import { GettingStarted } from '../components/money/GettingStarted';
 import { TransactionItem } from '../components/money/parts';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
@@ -121,6 +122,8 @@ export function HomePage() {
       </header>
 
       <div className="space-y-4">
+        <GettingStarted />
+
         {/* 1. What can I spend? */}
         <section className="rounded-card bg-ink p-5 text-white shadow-card sm:p-6" aria-labelledby="safe-heading">
           <p id="safe-heading" className="text-sm font-semibold text-white/70">

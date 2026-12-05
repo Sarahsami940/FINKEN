@@ -1171,7 +1171,7 @@ export function RecurringPage() {
     <div>
       <BackLink to="/">Home</BackLink>
       <PageHeader
-        title="Recurring"
+        title="Regular payments"
         subtitle={`Regular payments and income in ${space.name}. Nothing is recorded until you confirm it.`}
         action={
           <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditor({ item: null })}>

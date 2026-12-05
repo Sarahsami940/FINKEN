@@ -2,8 +2,9 @@ import { formatMoney } from '@finken/domain/format';
 import { accountBalances } from '@finken/domain/money';
 import type { Account } from '@finken/domain/types';
 import { ArrowLeft, BriefcaseBusiness, ChevronRight, Pencil, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { BALANCES_CHECKED } from '../components/money/GettingStarted';
 import { Button, IconButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
@@ -11,6 +12,7 @@ import { useEmbedded } from '../components/ui/Hub';
 import { accountIcon } from '../components/ui/icons';
 import { PageHeader } from '../components/ui/Misc';
 import { useSpaceData } from '../data/hooks';
+import { store } from '../data/store';
 import { AccountEditor, OwedCard } from './MoneyParts';
 
 /**
@@ -51,6 +53,8 @@ export function BackLink({ to, children }: { to: string; children: string }) {
 
 export function MoneyPage() {
   const { space, currency, accounts, transactions } = useSpaceData();
+  // Getting started: looking at the balances here ticks off "Check your account balances".
+  useEffect(() => store.seeTip(BALANCES_CHECKED), []);
   const all = useMemo(() => accountBalances(accounts, transactions), [accounts, transactions]);
   const [editor, setEditor] = useState<{ account: Account | null } | null>(null);
   if (!space) return null;

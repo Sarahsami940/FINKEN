@@ -680,7 +680,7 @@ function Analytics() {
             )}
           </ChartCard>
 
-          <ChartCard title="Regular payments" subtitle="Active recurring expenses, as a monthly amount" action={<TextLink to="/plan/bills/regular">Recurring</TextLink>}>
+          <ChartCard title="Regular payments" subtitle="Active regular payments, as a monthly amount" action={<TextLink to="/plan/bills/regular">Regular payments</TextLink>}>
             {view.recurring.items.length === 0 ? (
               <EmptyState icon={Sparkles} title="No regular payments" message="Add bills and subscriptions to see what they cost each month." className="py-6" />
             ) : (

@@ -20,9 +20,9 @@ import { RemindDialog } from './RemindDialog';
 
 /** Plain-language wording for each kind of money owed. */
 export const KIND_WORDS: Record<ObligationKind, { noun: string; done: string; verb: string; settle: string }> = {
-  receivable: { noun: 'To receive', done: 'Received', verb: 'owes you', settle: 'Record money received' },
+  receivable: { noun: 'Owed to you', done: 'Received', verb: 'owes you', settle: 'Record money received' },
   lent: { noun: 'You lent', done: 'Repaid to you', verb: 'owes you', settle: 'Record a repayment' },
-  payable: { noun: 'To pay', done: 'Paid', verb: 'you owe', settle: 'Record a payment' },
+  payable: { noun: 'You owe', done: 'Paid', verb: 'you owe', settle: 'Record a payment' },
   borrowed: { noun: 'You borrowed', done: 'Repaid', verb: 'you owe', settle: 'Record a repayment' },
 };
 
@@ -100,7 +100,7 @@ export function ObligationEditor({ obligation, kind: newKind = 'receivable', per
     onClose();
   }
 
-  const heading = obligation ? 'Edit details' : toYou ? 'Money to receive' : 'Money to pay';
+  const heading = obligation ? 'Edit details' : toYou ? 'Money owed to you' : 'Money you owe';
   return (
     <FormShell title={heading} formId="obligation-form" submitLabel={obligation ? 'Save changes' : 'Save'} error={error} onClose={onClose} onSubmit={submit}>
       {!obligation && owedToYouKind(kind) && <Tip id="owed-form" />}

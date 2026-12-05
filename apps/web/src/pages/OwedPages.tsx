@@ -93,17 +93,17 @@ type Section = 'receivables' | 'payables' | 'loans';
 
 const SECTIONS: Record<Section, { title: string; subtitle: string; kinds: ObligationKind[]; add: string; empty: string }> = {
   receivables: {
-    title: 'To receive',
+    title: 'Owed to you',
     subtitle: 'Money other people owe you',
     kinds: ['receivable'],
-    add: 'Money to receive',
+    add: 'Money owed to you',
     empty: 'When someone owes you for work, a sale or their share of a bill, add it here to keep track.',
   },
   payables: {
-    title: 'To pay',
+    title: 'You owe',
     subtitle: 'Money you still need to pay',
     kinds: ['payable'],
-    add: 'Money to pay',
+    add: 'Money you owe',
     empty: 'When you owe a supplier or a person for something you have not paid yet, add it here.',
   },
   loans: {
