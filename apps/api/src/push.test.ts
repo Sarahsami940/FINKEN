@@ -121,7 +121,7 @@ describe('the reminders job', () => {
     const morning = new Date('2026-11-20T05:00:00Z');
     expect(await sendReminders(db, send, morning)).toEqual({ people: 1, sent: 1, devicesForgotten: 1, failures: 0 });
     expect(sent.map((s) => s.endpoint)).toEqual(['https://fcm.googleapis.com/fcm/send/karachi-phone', 'https://fcm.googleapis.com/fcm/send/karachi-old-laptop']);
-    expect(sent[0].payload).toEqual({ title: 'Due today', body: '1 payment is due today. Open Finken to see them.', tag: 'finken-reminder-2026-11-20', url: '/money/upcoming' });
+    expect(sent[0].payload).toEqual({ title: 'Due today', body: '1 payment is due today. Open Finken to see them.', tag: 'finken-reminder-2026-11-20', url: '/plan/bills' });
     expect(JSON.stringify(sent)).not.toMatch(/Rent|45,000|4500000/);
     expect(await db.query("select 1 from push_subscriptions where endpoint like '%old-laptop'")).toEqual([]);
 
