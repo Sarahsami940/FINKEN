@@ -7,7 +7,7 @@ import { CategoryIcon } from '../components/money/parts';
 import { Button, IconButton } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
-import { Field, Input } from '../components/ui/Field';
+import { Field, Input, Textarea } from '../components/ui/Field';
 import { CATEGORY_ICON_KEYS, iconFor } from '../components/ui/icons';
 import { EmptyState, PageHeader, Segmented } from '../components/ui/Misc';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
@@ -49,6 +49,7 @@ function CategoryEditor({ spaceId, category, kind: initialKind, used, onClose }:
   const [costType, setCostType] = useState<CostType>(category?.costType ?? 'operating');
   const [subs, setSubs] = useState<SubDraft[]>(() => (category?.subcategories ?? []).map((s) => ({ key: s.id, id: s.id, name: s.name })));
   const [newSub, setNewSub] = useState('');
+  const [notes, setNotes] = useState(category?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -73,6 +74,7 @@ function CategoryEditor({ spaceId, category, kind: initialKind, used, onClose }:
       color,
       ...(isBusiness && kind === 'expense' ? { costType } : {}),
       subcategories: all.map(({ id, name: subName }) => ({ id, name: subName })),
+      notes,
     };
     const result = category ? store.updateCategory(category.id, draft) : store.addCategory(spaceId, draft);
     if (!result.ok) return setError(result.error);
@@ -151,6 +153,12 @@ function CategoryEditor({ spaceId, category, kind: initialKind, used, onClose }:
               <p className="mt-1.5 text-xs text-ink-3">Cost of goods sold is what it costs to make or buy what you sell. Everything else is an operating expense.</p>
             </div>
           )}
+
+          <Field label="Note" hint="Optional. What belongs here, shown when this category is chosen.">
+            {(id) => (
+              <Textarea id={id} value={notes} maxLength={400} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Groceries and household shopping, not eating out" />
+            )}
+          </Field>
 
           <fieldset>
             <legend className="mb-2 text-[13px] font-semibold text-ink-2">Icon</legend>

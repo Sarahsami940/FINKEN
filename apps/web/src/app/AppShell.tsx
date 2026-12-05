@@ -1,12 +1,16 @@
-import { BriefcaseBusiness, ChevronDown, Info, Plus, Search, X } from 'lucide-react';
+import { BriefcaseBusiness, Eye, Info, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { FeedbackButton } from '../components/beta/Beta';
 import { useAddFlow } from '../components/money/AddFlow';
 import { cn } from '../components/ui/cn';
+import { stopTrying, tryingFinken } from '../data/account';
 import { useAppState } from '../data/hooks';
+import { applyUpdate, usePwa } from '../data/pwa';
 import { store } from '../data/store';
+import { useScreenUsage } from '../data/usage';
 import { CreateAccountDialog } from '../pages/SettingsPage';
-import { MONEY_SECTIONS, PRIMARY_NAV } from './nav';
+import { PRIMARY_NAV, SIDEBAR_NAV } from './nav';
 import { SpaceSwitcher } from './SpaceSwitcher';
 
 export function Wordmark({ className }: { className?: string }) {
@@ -26,14 +30,8 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 function Sidebar() {
   const { openMenu } = useAddFlow();
   const { user, spaces, activeSpaceId } = useAppState();
+  const viewOnly = !store.canEdit(activeSpaceId);
   const isBusiness = spaces.find((sp) => sp.id === activeSpaceId)?.type === 'business';
-  const { pathname } = useLocation();
-  const inMoney = pathname.startsWith('/money');
-  const [moneyOpen, setMoneyOpen] = useState(inMoney);
-
-  useEffect(() => {
-    if (inMoney) setMoneyOpen(true);
-  }, [inMoney]);
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-canvas px-4 py-5 lg:flex">
@@ -43,14 +41,16 @@ function Sidebar() {
         <SpaceSwitcher variant="sidebar" />
       </div>
 
-      <button
-        type="button"
-        onClick={openMenu}
-        className="mt-4 flex h-11 items-center justify-center gap-2 rounded-control bg-ink text-sm font-bold text-white transition-[background-color,transform] hover:bg-ink/88 active:scale-[0.98]"
-      >
-        <Plus aria-hidden className="size-[18px]" strokeWidth={2.5} />
-        Add
-      </button>
+      {!viewOnly && (
+        <button
+          type="button"
+          onClick={openMenu}
+          className="mt-4 flex h-11 items-center justify-center gap-2 rounded-control bg-ink text-sm font-bold text-white transition-[background-color,transform] hover:bg-ink/88 active:scale-[0.98]"
+        >
+          <Plus aria-hidden className="size-[18px]" strokeWidth={2.5} />
+          Add
+        </button>
+      )}
 
       <NavLink
         to="/search"
@@ -67,71 +67,32 @@ function Sidebar() {
       </NavLink>
 
       <nav aria-label="Main" className="mt-6 flex-1 space-y-1 overflow-y-auto">
-        {PRIMARY_NAV.map((item) =>
-          item.to === '/money' ? (
-            <div key={item.to}>
-              <div className="flex items-center gap-1">
-                <NavLink to={item.to} end className={(s) => cn(linkClass(s), 'flex-1')}>
-                  <item.icon aria-hidden className="size-[18px]" />
-                  {item.label}
-                </NavLink>
-                <button
-                  type="button"
-                  aria-label={moneyOpen ? 'Hide Money sections' : 'Show Money sections'}
-                  aria-expanded={moneyOpen}
-                  onClick={() => setMoneyOpen((v) => !v)}
-                  className="flex size-10 items-center justify-center rounded-xl text-ink-3 hover:bg-sunken hover:text-ink"
-                >
-                  <ChevronDown aria-hidden className={cn('size-4 transition-transform', moneyOpen && 'rotate-180')} />
-                </button>
-              </div>
-              {moneyOpen && (
-                <ul className="ml-[21px] mt-1 space-y-0.5 border-l border-line pl-3">
-                  {MONEY_SECTIONS.map((section) => (
-                    <li key={section.key}>
-                      <NavLink
-                        to={section.to}
-                        className={({ isActive }) =>
-                          cn(
-                            'flex h-9 items-center rounded-lg px-3 text-[13px] font-semibold transition-colors',
-                            isActive ? 'bg-surface text-ink shadow-card' : 'text-ink-3 hover:bg-sunken hover:text-ink',
-                          )
-                        }
-                      >
-                        {section.label}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ) : item.to === '/insights' && isBusiness ? (
-            <div key={item.to} className="space-y-1">
+        {SIDEBAR_NAV.map((item) => (
+          <div key={item.to} className="space-y-1">
+            {/* A business Space has its own reports, just above Insights. */}
+            {item.to === '/insights' && isBusiness && (
               <NavLink to="/business" className={linkClass}>
                 <BriefcaseBusiness aria-hidden className="size-[18px]" />
                 Business
               </NavLink>
-              <NavLink to={item.to} end={item.end} className={linkClass}>
-                <item.icon aria-hidden className="size-[18px]" />
-                {item.label}
-              </NavLink>
-            </div>
-          ) : (
-            <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
+            )}
+            <NavLink to={item.to} end={item.end} className={linkClass}>
               <item.icon aria-hidden className="size-[18px]" />
               {item.label}
             </NavLink>
-          ),
-        )}
+          </div>
+        ))}
       </nav>
 
+      <FeedbackButton variant="ghost" className="mt-2 justify-start" />
+
       {user && (
-        <Link to="/more/settings" className="mt-4 flex items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-sunken">
+        <Link to="/more/settings" className="mt-2 flex items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-sunken">
           <span aria-hidden className="flex size-9 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent-strong">
-            {user.name.trim().charAt(0).toUpperCase() || 'G'}
+            {(user.name.trim() || (user.isGuest ? 'Guest' : (user.email ?? 'Y'))).charAt(0).toUpperCase()}
           </span>
           <span className="min-w-0">
-            <span className="block truncate text-sm font-bold text-ink">{user.name || 'Guest'}</span>
+            <span className="block truncate text-sm font-bold text-ink">{user.name || (user.isGuest ? 'Guest' : 'Your account')}</span>
             <span className="block truncate text-xs text-ink-3">{user.isGuest ? 'Saved only in this browser' : user.email}</span>
           </span>
         </Link>
@@ -181,16 +142,20 @@ function PageLoading() {
 
 function BottomNav() {
   const { openMenu } = useAddFlow();
+  const { activeSpaceId } = useAppState();
+  const viewOnly = !store.canEdit(activeSpaceId);
   return (
     <>
-      <button
-        type="button"
-        aria-label="Add"
-        onClick={openMenu}
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-ink text-white shadow-raised transition-transform active:scale-95 lg:hidden"
-      >
-        <Plus aria-hidden className="size-6" strokeWidth={2.5} />
-      </button>
+      {!viewOnly && (
+        <button
+          type="button"
+          aria-label="Add"
+          onClick={openMenu}
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-ink text-white shadow-raised transition-transform active:scale-95 lg:hidden"
+        >
+          <Plus aria-hidden className="size-6" strokeWidth={2.5} />
+        </button>
+      )}
       <nav aria-label="Main" className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur-md lg:hidden">
         <ul className="mx-auto flex h-16 max-w-lg items-stretch">
           {PRIMARY_NAV.map((item) => (
@@ -229,6 +194,51 @@ function StorageNotice() {
   );
 }
 
+/** A new version of Finken has downloaded: it starts when the person says so. */
+function UpdateNotice() {
+  const { updateReady } = usePwa();
+  if (!updateReady) return null;
+  return (
+    <div role="status" className="mb-5 flex items-center gap-3 rounded-card border border-accent/30 bg-accent-soft/50 px-4 py-3.5">
+      <RefreshCw aria-hidden className="size-[18px] shrink-0 text-accent" />
+      <p className="min-w-0 flex-1 text-sm text-ink-2">
+        <strong className="font-bold text-ink">A new version of Finken is ready.</strong> Everything you have saved stays as it is.
+      </p>
+      <button type="button" onClick={applyUpdate} className="shrink-0 rounded-control bg-ink px-3.5 py-2 text-sm font-bold text-white hover:bg-ink/88">
+        Reload
+      </button>
+    </div>
+  );
+}
+
+/** In a Space shared with them to view only, says so wherever they are. */
+function ViewOnlyNotice() {
+  const { spaces, activeSpaceId, roles } = useAppState();
+  const role = roles[activeSpaceId ?? ''];
+  if (role !== 'viewer' && role !== 'accountant') return null;
+  const space = spaces.find((s) => s.id === activeSpaceId);
+  if (role === 'accountant') {
+    return (
+      <div role="status" className="mb-5 flex items-start gap-3 rounded-card border border-accent/30 bg-accent-soft px-4 py-3.5">
+        <Eye aria-hidden className="mt-0.5 size-[18px] shrink-0 text-accent-strong" />
+        <p className="min-w-0 flex-1 text-sm leading-relaxed text-ink-2">
+          <strong className="font-bold text-ink">You are the accountant for {space?.name ?? 'this Space'}.</strong> You can review every record and report, and fix the category or
+          note of a transaction. Amounts and new records stay with its owner and editors.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div role="status" className="mb-5 flex items-start gap-3 rounded-card border border-warning/30 bg-warning-soft px-4 py-3.5">
+      <Eye aria-hidden className="mt-0.5 size-[18px] shrink-0 text-warning" />
+      <p className="min-w-0 flex-1 text-sm leading-relaxed text-ink-2">
+        <strong className="font-bold text-ink">You can view {space?.name ?? 'this Space'}.</strong> Its records and reports are all here, but changes are made by its owner and the
+        people they let edit.
+      </p>
+    </div>
+  );
+}
+
 /** Tells guests, once, where their data lives and how to keep it. */
 function GuestNotice() {
   const { user, guestNoticeDismissed } = useAppState();
@@ -240,11 +250,23 @@ function GuestNotice() {
         <div className="mb-5 flex items-start gap-3 rounded-card border border-line bg-surface px-4 py-3.5 shadow-card sm:items-center">
           <Info aria-hidden className="mt-0.5 size-[18px] shrink-0 text-accent sm:mt-0" />
           <p className="min-w-0 flex-1 text-sm leading-relaxed text-ink-2">
-            <strong className="font-bold text-ink">You are trying Finken as a guest.</strong> Everything you add is saved only in this browser.{' '}
-            <button type="button" onClick={() => setCreating(true)} className="font-bold text-accent hover:text-accent-strong">
-              Create an account
-            </button>{' '}
-            to keep it under your own login.
+            {tryingFinken ? (
+              <>
+                <strong className="font-bold text-ink">You are trying Finken with sample data.</strong>{' '}
+                <button type="button" onClick={() => stopTrying('register')} className="font-bold text-accent hover:text-accent-strong">
+                  Create your Finken account
+                </button>{' '}
+                to save and sync your data. What you add here can come with you.
+              </>
+            ) : (
+              <>
+                <strong className="font-bold text-ink">You are trying Finken as a guest.</strong> Everything you add is saved only in this browser.{' '}
+                <button type="button" onClick={() => setCreating(true)} className="font-bold text-accent hover:text-accent-strong">
+                  Create an account
+                </button>{' '}
+                to keep it under your own login.
+              </>
+            )}
           </p>
           <button
             type="button"
@@ -264,6 +286,7 @@ function GuestNotice() {
 export function AppShell() {
   const { pathname } = useLocation();
   useSearchShortcut();
+  useScreenUsage();
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to the top on every route change
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -275,6 +298,8 @@ export function AppShell() {
       <MobileHeader />
       <main className="px-4 pb-32 pt-6 sm:px-6 lg:ml-64 lg:px-10 lg:pb-16 lg:pt-10">
         <div className="mx-auto max-w-6xl">
+          <UpdateNotice />
+          <ViewOnlyNotice />
           <StorageNotice />
           <GuestNotice />
           <Suspense fallback={<PageLoading />}>

@@ -1,6 +1,6 @@
 import { transactionsLink } from '@finken/domain/dashboard';
 import { formatDay, formatRelativeDay, today } from '@finken/domain/dates';
-import { formatMoney } from '@finken/domain/format';
+import { formatMoney, formatNumber } from '@finken/domain/format';
 import { owedToYouKind } from '@finken/domain/money';
 import { parseSearch, runSearch, type SearchQuery, type SearchResult, suggestions } from '@finken/domain/search';
 import { ArrowRight, Search, SearchX, Sparkles } from 'lucide-react';
@@ -14,6 +14,7 @@ import { Card } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
 import { Badge, EmptyState, PageHeader } from '../components/ui/Misc';
 import { useAppState } from '../data/hooks';
+import { BackButton } from './MoneyPages';
 
 const INTENT_LABEL: Record<SearchQuery['intent'], string> = {
   list: 'Find records',
@@ -64,6 +65,7 @@ export function SearchPage() {
 
   return (
     <div>
+      <BackButton />
       <PageHeader title="Search your money" subtitle="Ask in your own words. Answers come only from what you have recorded." />
       <form onSubmit={submit} role="search" className="mb-5 flex gap-2">
         <label htmlFor="money-search" className="sr-only">
@@ -142,8 +144,8 @@ function Interpretation({ query }: { query: SearchQuery }) {
   if (query.range) chips.push({ label: 'Period', value: `${query.rangeLabel} (${formatDay(query.range.from)} – ${formatDay(query.range.to)})` });
   else if (query.intent === 'upcoming') chips.push({ label: 'Period', value: 'Next 30 days' });
   else chips.push({ label: 'Period', value: 'All time' });
-  if (query.min !== undefined) chips.push({ label: 'Amount', value: `Rs. ${query.min.toLocaleString('en-GB')} or more` });
-  if (query.max !== undefined) chips.push({ label: 'Amount', value: `Rs. ${query.max.toLocaleString('en-GB')} or less` });
+  if (query.min !== undefined) chips.push({ label: 'Amount', value: `${formatMoney(query.min)} or more` });
+  if (query.max !== undefined) chips.push({ label: 'Amount', value: `${formatMoney(query.max)} or less` });
   chips.push({
     label: 'Space',
     value: query.spaceScope === 'all' ? 'All Spaces' : query.spaceIds.map((id) => spaces.find((s) => s.id === id)?.name).join(', '),
@@ -168,7 +170,7 @@ function Interpretation({ query }: { query: SearchQuery }) {
 
 function Answer({ query, result, onOpen }: { query: SearchQuery; result: SearchResult; onOpen: (id: string) => void }) {
   const state = useAppState();
-  const money = (n: number, currency: string | null) => (currency ? formatMoney(n, currency) : `${n.toLocaleString('en-GB')}`);
+  const money = (n: number, currency: string | null) => (currency ? formatMoney(n, currency) : formatNumber(n));
   const when = periodPhrase(query.rangeLabel);
   const scopeNote = result.currency === null ? 'These Spaces use different currencies, so amounts are not added together.' : null;
 
@@ -181,7 +183,7 @@ function Answer({ query, result, onOpen }: { query: SearchQuery; result: SearchR
             title={`No one called “${result.unknownName}”`}
             message="Finken only answers about people you have added in this Space. Check the spelling, or add them from People."
             action={
-              <Link to="/money/people" className="text-sm font-bold text-accent hover:text-accent-strong">
+              <Link to="/people/everyone" className="text-sm font-bold text-accent hover:text-accent-strong">
                 Open People
               </Link>
             }
@@ -261,7 +263,7 @@ function Answer({ query, result, onOpen }: { query: SearchQuery; result: SearchR
             title="Nothing expected"
             message={`No payments or receipts are expected ${period}.`}
             action={
-              <Link to="/money/upcoming" className="text-sm font-bold text-accent hover:text-accent-strong">
+              <Link to="/plan/bills" className="text-sm font-bold text-accent hover:text-accent-strong">
                 Open Coming up
               </Link>
             }
@@ -282,7 +284,7 @@ function Answer({ query, result, onOpen }: { query: SearchQuery; result: SearchR
         <ul className="mt-3 space-y-0.5">
           {result.events.map((e) => (
             <li key={e.key}>
-              <ExpectedRow e={e} people={state.people} currency={result.currency ?? 'PKR'} to="/money/upcoming" />
+              <ExpectedRow e={e} people={state.people} currency={result.currency ?? 'PKR'} to="/plan/bills" />
             </li>
           ))}
         </ul>

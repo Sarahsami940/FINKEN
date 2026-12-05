@@ -23,6 +23,7 @@ import type {
   Transaction,
   TransactionType,
 } from './types';
+import { type MoneyCollection, recordToMinor } from './units';
 
 export interface SeedData {
   spaces: Space[];
@@ -264,6 +265,9 @@ function seedPersonal(spaceId: ID, now: ISODate) {
     if (b.rand() > 0.5) b.add('expense', d(b.amount(14, 27, 1)), b.amount(1200, 3800, 100), b.pick(['Cinema', 'Weekend outing']), 'cash', 'entertainment');
     if (m % 3 === 1) b.add('expense', d(18), 12500, 'Online course', 'bank', 'education');
   }
+
+  // The same lunch most weeks: Finken suggests it again in one tap.
+  for (let i = 1; i <= 8; i++) b.add('expense', addDays(now, -i * 5), 650, 'Office lunch', 'wallet', 'food', 'dining-out');
 
   // A cash gift paid into the bank: a deposit, which is a movement and not income.
   b.add('transfer', dayIn(now, 2, 20), 15000, 'Cash deposit', 'cash', undefined, undefined, 'bank');
@@ -547,17 +551,65 @@ export function buildSeed(ownerId: ID, now: ISODate = today()): SeedData {
     space(ids.family, 'Family', 'family', 'users', 'Shared household expenses.'),
   ];
   const parts = [seedPersonal(ids.personal, now), seedBusiness(ids.business, now), seedFamily(ids.family, now)];
+  // Paying yourself: money moved from Business to Personal each month, as two halves that point at each other.
+  for (let m = 2; m >= 0; m--) {
+    const date = dayIn(now, m, 25);
+    if (date > now) continue;
+    const stamp = `${date}T09:00:00.000Z`;
+    const outId = `${ids.business}:move${m}`;
+    const inId = `${ids.personal}:move${m}`;
+    const half = (id: ID, spaceId: ID, type: 'move_out' | 'move_in', otherSpaceId: ID, pairId: ID): Transaction => ({
+      id,
+      spaceId,
+      type,
+      amount: 60000,
+      currency: 'PKR',
+      date,
+      description: "Owner's pay",
+      accountId: `${spaceId}:bank`,
+      otherSpaceId,
+      pairId,
+      createdAt: stamp,
+      updatedAt: stamp,
+      status: 'confirmed',
+    });
+    parts[1].transactions.push(half(outId, ids.business, 'move_out', ids.personal, inId));
+    parts[0].transactions.push(half(inId, ids.personal, 'move_in', ids.business, outId));
+  }
+  // The demo is written in rupees for readability and stored in paisa, like everything else.
+  const minor = <C extends MoneyCollection>(c: C, items: object[]) => items.map((item) => recordToMinor(c, item)) as never;
   return {
     spaces,
-    accounts: parts.flatMap((p) => p.accounts),
+    accounts: minor(
+      'accounts',
+      parts.flatMap((p) => p.accounts),
+    ),
     categories: spaces.flatMap((s) => defaultCategories(s.id, s.type)),
-    transactions: parts.flatMap((p) => p.transactions),
-    recurring: parts.flatMap((p) => p.recurring),
+    transactions: minor(
+      'transactions',
+      parts.flatMap((p) => p.transactions),
+    ),
+    recurring: minor(
+      'recurring',
+      parts.flatMap((p) => p.recurring),
+    ),
     people: parts.flatMap((p) => p.people),
-    obligations: parts.flatMap((p) => p.obligations),
-    budgets: parts.flatMap((p) => p.budgets),
-    goals: parts.flatMap((p) => p.goals),
-    goalEntries: parts.flatMap((p) => p.goalEntries),
+    obligations: minor(
+      'obligations',
+      parts.flatMap((p) => p.obligations),
+    ),
+    budgets: minor(
+      'budgets',
+      parts.flatMap((p) => p.budgets),
+    ),
+    goals: minor(
+      'goals',
+      parts.flatMap((p) => p.goals),
+    ),
+    goalEntries: minor(
+      'goalEntries',
+      parts.flatMap((p) => p.goalEntries),
+    ),
     spaceIdByType: ids,
   };
 }

@@ -4,17 +4,18 @@ import { filterTransactions, groupByDate, sortTransactions, summarize, type Tran
 import type { DateRange, TransactionType } from '@finken/domain/types';
 import { Inbox, Plus, SearchX } from 'lucide-react';
 import { useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAddFlow } from '../components/money/AddFlow';
 import { TransactionItem } from '../components/money/parts';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Input, SearchField, Select } from '../components/ui/Field';
 import { EmptyState, PageHeader, Segmented } from '../components/ui/Misc';
+import { Tip } from '../components/ui/Tip';
 import { useAppState, useSpaceData } from '../data/hooks';
 import { store } from '../data/store';
 
-type TypeFilter = TransactionType | 'owed' | 'all';
+type TypeFilter = TransactionType | 'owed' | 'moved' | 'all';
 
 const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -23,6 +24,7 @@ const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
   { value: 'transfer', label: 'Transfers' },
   { value: 'refund', label: 'Refunds' },
   { value: 'owed', label: 'Money owed' },
+  { value: 'moved', label: 'Between Spaces' },
 ];
 const TYPES = new Set<string>(TYPE_OPTIONS.map((o) => o.value));
 
@@ -48,7 +50,7 @@ const ALL_SPACES = 'all';
 export function TransactionsPage() {
   const state = useAppState();
   const active = useSpaceData();
-  const { openMenu, openDetail } = useAddFlow();
+  const { openMenu, openDetail, canAdd } = useAddFlow();
   // Filters live in the URL so dashboards can link straight to a filtered list.
   const [params, setParams] = useSearchParams();
 
@@ -137,14 +139,26 @@ export function TransactionsPage() {
   return (
     <div>
       <PageHeader
-        title="Transactions"
+        title="Activity"
         subtitle={`Everything recorded in ${scope}`}
         action={
-          <div className="hidden lg:block">
-            <Button variant="primary" icon={<Plus className="size-4" />} onClick={openMenu}>
-              Add
-            </Button>
-          </div>
+          canAdd && (
+            <div className="hidden lg:block">
+              <Button variant="primary" icon={<Plus className="size-4" />} onClick={openMenu}>
+                Add
+              </Button>
+            </div>
+          )
+        }
+      />
+
+      <Tip
+        id="ask-finken"
+        className="mb-3"
+        action={
+          <Link to="/search" className="font-bold text-accent-strong hover:text-accent">
+            Ask a question
+          </Link>
         }
       />
 

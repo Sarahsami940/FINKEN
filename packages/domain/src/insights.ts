@@ -1,3 +1,8 @@
+import { MINOR_UNITS } from './format';
+
+/** A threshold written in rupees, in the minor units amounts are stored in. */
+const rs = (major: number) => major * MINOR_UNITS;
+
 /**
  * "Finken noticed" — short observations derived from real records.
  *
@@ -113,7 +118,7 @@ export function buildInsights({
         { label: 'Days left', value: String(budgetNote.daysLeft) },
       ],
       tone: 'attention',
-      action: { label: `Adjust your ${budget.name} budget`, to: '/money/budgets' },
+      action: { label: `Adjust your ${budget.name} budget`, to: '/plan/budgets' },
     });
   }
   const underPace = statuses.filter((s) => s.alert === 'below').sort((a, b) => b.expectedByNow - b.spent - (a.expectedByNow - a.spent))[0];
@@ -129,7 +134,7 @@ export function buildInsights({
         { label: 'Even pace by today', value: money(underPace.expectedByNow) },
       ],
       tone: 'positive',
-      action: { label: 'Open budgets', to: '/money/budgets' },
+      action: { label: 'Open budgets', to: '/plan/budgets' },
     });
   }
 
@@ -142,7 +147,7 @@ export function buildInsights({
     const ratio = changeRatio(c.amount, before);
     // Ignore small categories so a tiny base cannot produce a dramatic percentage.
     // A refund larger than this month's spending is not a trend, and would give an impossible percentage.
-    if (ratio === null || c.amount < 0 || before < 1000 || Math.abs(ratio) < 0.1) continue;
+    if (ratio === null || c.amount < 0 || before < rs(1000) || Math.abs(ratio) < 0.1) continue;
     if (!mover || Math.abs(c.amount - before) > Math.abs(mover.now - mover.before)) {
       mover = { name: c.name, ratio, now: c.amount, before, categoryId: c.categoryId };
     }
@@ -165,7 +170,7 @@ export function buildInsights({
   }
 
   // ── Spending trend: the whole month so far ──
-  const spendRatio = cmp.before.spent >= 1000 ? changeRatio(cmp.now.spent, cmp.before.spent) : null;
+  const spendRatio = cmp.before.spent >= rs(1000) ? changeRatio(cmp.now.spent, cmp.before.spent) : null;
   if (spendRatio !== null && Math.abs(spendRatio) >= 0.1) {
     const up = spendRatio > 0;
     insights.push({
@@ -219,7 +224,7 @@ export function buildInsights({
     if (history.length < 4) continue;
     const usual = median(history);
     const ratio = usual > 0 ? t.amount / usual : 0;
-    if (ratio >= 2.5 && t.amount - usual >= 1000 && (!unusual || ratio > unusual.ratio)) unusual = { t, usual, ratio };
+    if (ratio >= 2.5 && t.amount - usual >= rs(1000) && (!unusual || ratio > unusual.ratio)) unusual = { t, usual, ratio };
   }
   if (unusual) {
     const category = categories.find((c) => c.id === unusual.t.categoryId);
@@ -264,7 +269,7 @@ export function buildInsights({
         ...(biggestIn.nextDue ? [{ label: lateIn ? 'Was due' : 'Due', value: formatDay(biggestIn.nextDue) }] : []),
       ],
       tone: lateIn ? 'attention' : 'neutral',
-      action: { label: `Open ${inName}`, to: `/money/people/${biggestIn.obligation.personId}` },
+      action: { label: `Remind ${inName}`, to: `/money/people/${biggestIn.obligation.personId}?remind=1` },
     });
   }
   const lateOut = owed.open.filter((p) => p.overdue && !owedToYouKind(p.obligation.kind)).sort((a, b) => b.outstanding - a.outstanding)[0];
@@ -281,7 +286,7 @@ export function buildInsights({
         { label: 'Was due', value: formatDay(lateOut.nextDue!) },
       ],
       tone: 'attention',
-      action: { label: 'See what you owe', to: '/money/payables' },
+      action: { label: 'See what you owe', to: '/people/you-owe' },
     });
   }
   if (owed.owedToYou > 0 && owed.youOwe > 0) {
@@ -297,7 +302,7 @@ export function buildInsights({
         { label: 'You owe', value: money(owed.youOwe) },
       ],
       tone: 'neutral',
-      action: { label: 'Open People', to: '/money/people' },
+      action: { label: 'Open People', to: '/people/everyone' },
     });
   }
 
@@ -339,7 +344,7 @@ export function buildInsights({
         { label: 'Payments', value: String(week.length) },
       ],
       tone: late > 0 ? 'attention' : 'neutral',
-      action: { label: 'See what is coming up', to: late > 0 ? '/money/upcoming?show=overdue' : '/money/upcoming?show=out' },
+      action: { label: 'See what is coming up', to: late > 0 ? '/plan/bills?show=overdue' : '/plan/bills?show=out' },
     });
   }
 
@@ -385,7 +390,7 @@ export function buildInsights({
         ...(share !== null ? [{ label: 'Share of income', value: formatPercent(share) }] : []),
       ],
       tone: share !== null && share > 0.6 ? 'attention' : 'neutral',
-      action: { label: 'Review regular payments', to: '/money/recurring' },
+      action: { label: 'Review regular payments', to: '/plan/bills/regular' },
     });
   }
 
@@ -415,7 +420,7 @@ export function buildInsights({
         ...(s.monthlyNeeded ? [{ label: 'Needed each month', value: money(s.monthlyNeeded) }] : []),
       ],
       tone: 'attention',
-      action: { label: s.late ? 'Update the goal' : 'Increase savings contributions', to: '/money/goals' },
+      action: { label: s.late ? 'Update the goal' : 'Increase savings contributions', to: '/plan/goals' },
     });
   }
 

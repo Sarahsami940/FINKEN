@@ -137,7 +137,7 @@ export function profitAndLoss(transactions: Transaction[], categories: Category[
 
 // ── Cash flow ──────────────────────────────────────────────────────────────
 
-export type CashLineKey = 'sales' | 'customer-payments' | 'refunds' | 'loans-in' | 'costs' | 'supplier-payments' | 'loans-out' | 'other-accounts';
+export type CashLineKey = 'sales' | 'customer-payments' | 'refunds' | 'loans-in' | 'costs' | 'supplier-payments' | 'loans-out' | 'other-accounts' | 'other-spaces';
 
 export interface CashLine {
   key: CashLineKey;
@@ -165,6 +165,7 @@ const CASH_LABEL: Record<CashLineKey, string> = {
   'supplier-payments': 'Supplier bills paid',
   'loans-out': 'Loan repayments and money lent',
   'other-accounts': 'Moved to or from other accounts',
+  'other-spaces': 'Moved to or from your other Spaces',
 };
 
 /** Money in the given accounts at the end of `date`. */
@@ -210,6 +211,10 @@ export function cashFlow(accounts: Account[], transactions: Transaction[], oblig
         break;
       case 'transfer':
         add('other-accounts', delta);
+        break;
+      case 'move_in':
+      case 'move_out':
+        add('other-spaces', delta);
         break;
     }
   }

@@ -6,12 +6,14 @@
  *
  * Integrity rules enforced here:
  *  - Transfers are never income or expenses; they net to zero across accounts.
+ *  - Money moved between Spaces is never income or spending either, in either Space.
  *  - Loan principal received is never income; principal repaid is never spending.
  *  - A refund reduces spending. It is never income.
  *  - Receivables and payables count once, when the money actually moves.
  *  - What is still owed is always calculated from linked transactions.
  */
 import { addDays, addMonths, inRange, monthRange, nextOccurrence, parseISODate, today } from './dates';
+import { formatNumber, isMinorAmount } from './format';
 import type { Account, Category, DateRange, ID, ISODate, Obligation, ObligationKind, Person, Transaction, TransactionDraft, TransactionType } from './types';
 
 /** Which way money moves through `accountId`: in (+1), out (-1), or between accounts (0). */
@@ -22,9 +24,29 @@ export const DIRECTION: Record<TransactionType, 1 | -1 | 0> = {
   expense: -1,
   principal_out: -1,
   transfer: 0,
+  move_in: 1,
+  move_out: -1,
 };
 
 export const isPrincipal = (type: TransactionType) => type === 'principal_in' || type === 'principal_out';
+
+/** One half of money moved between two Spaces. */
+export const isSpaceMove = (type: TransactionType) => type === 'move_out' || type === 'move_in';
+
+/** Whether two entries are the two halves of one move between Spaces, agreeing on everything they share. */
+export function isPairOf(a: Transaction, b: Transaction | undefined): boolean {
+  if (!b || !isSpaceMove(a.type)) return false;
+  return (
+    b.type === (a.type === 'move_out' ? 'move_in' : 'move_out') &&
+    b.id === a.pairId &&
+    b.pairId === a.id &&
+    b.spaceId === a.otherSpaceId &&
+    b.otherSpaceId === a.spaceId &&
+    b.amount === a.amount &&
+    b.date === a.date &&
+    b.currency === a.currency
+  );
+}
 
 export function inPeriod(transactions: Transaction[], range: DateRange): Transaction[] {
   return transactions.filter((t) => inRange(t.date, range));
@@ -49,7 +71,10 @@ export interface PeriodSummary {
   owedIn: number;
   /** Money that left without being spending: money lent, loans repaid. */
   owedOut: number;
-  /** Change in total account balances: net + owedIn - owedOut. */
+  /** Money that arrived from another of your Spaces, and money moved to one. Neither income nor spending. */
+  movedIn: number;
+  movedOut: number;
+  /** Change in total account balances: net + owedIn - owedOut + movedIn - movedOut. */
   cashChange: number;
   count: number;
 }
@@ -60,12 +85,16 @@ export function summarize(transactions: Transaction[], range?: DateRange): Perio
   const spent = totalSpent(list);
   let owedIn = 0;
   let owedOut = 0;
+  let movedIn = 0;
+  let movedOut = 0;
   for (const t of list) {
     if (t.type === 'principal_in') owedIn += t.amount;
     else if (t.type === 'principal_out') owedOut += t.amount;
+    else if (t.type === 'move_in') movedIn += t.amount;
+    else if (t.type === 'move_out') movedOut += t.amount;
   }
   const net = income - spent;
-  return { income, spent, net, owedIn, owedOut, cashChange: net + owedIn - owedOut, count: list.length };
+  return { income, spent, net, owedIn, owedOut, movedIn, movedOut, cashChange: net + owedIn - owedOut + movedIn - movedOut, count: list.length };
 }
 
 /** Signed effect of one transaction on one account. */
@@ -126,6 +155,10 @@ export function transactionLabel(t: Transaction, accounts: Account[] = [], oblig
       return (obligation && PRINCIPAL_LABELS[obligation.kind].principal_in) ?? 'Money owed, received';
     case 'principal_out':
       return (obligation && PRINCIPAL_LABELS[obligation.kind].principal_out) ?? 'Money owed, paid';
+    case 'move_out':
+      return 'Moved to another Space';
+    case 'move_in':
+      return 'Moved from another Space';
   }
 }
 
@@ -230,8 +263,8 @@ export function busiestSpendingDay(transactions: Transaction[]): { day: number; 
 
 export interface TransactionFilter {
   search?: string;
-  /** `owed` matches both principal types. */
-  type?: TransactionType | 'owed' | 'all';
+  /** `owed` matches both principal types; `moved` both halves of moves between Spaces. */
+  type?: TransactionType | 'owed' | 'moved' | 'all';
   categoryId?: ID;
   accountId?: ID;
   range?: DateRange;
@@ -242,7 +275,7 @@ export function filterTransactions(transactions: Transaction[], filter: Transact
   const q = filter.search?.trim().toLowerCase();
   return transactions.filter((t) => {
     if (filter.type && filter.type !== 'all') {
-      if (filter.type === 'owed' ? !isPrincipal(t.type) : t.type !== filter.type) return false;
+      if (filter.type === 'owed' ? !isPrincipal(t.type) : filter.type === 'moved' ? !isSpaceMove(t.type) : t.type !== filter.type) return false;
     }
     if (filter.categoryId && t.categoryId !== filter.categoryId) return false;
     if (filter.accountId && t.accountId !== filter.accountId && t.toAccountId !== filter.accountId) return false;
@@ -490,8 +523,18 @@ export function owedSummary(obligations: Obligation[], transactions: Transaction
 // ── Validation ─────────────────────────────────────────────────────────────
 
 /** Checks the fields of a draft on their own. Returns a message, or null when valid. */
-export function validateDraft(draft: { type: TransactionType; amount: number; accountId?: ID; toAccountId?: ID; date?: ISODate; obligationId?: ID }): string | null {
-  if (!Number.isFinite(draft.amount) || draft.amount <= 0) return 'Enter an amount greater than zero.';
+export function validateDraft(draft: {
+  type: TransactionType;
+  amount: number;
+  accountId?: ID;
+  toAccountId?: ID;
+  date?: ISODate;
+  obligationId?: ID;
+  spaceId?: ID;
+  otherSpaceId?: ID;
+  pairId?: ID;
+}): string | null {
+  if (!isMinorAmount(draft.amount) || draft.amount <= 0) return 'Enter an amount greater than zero.';
   if (!draft.accountId) return 'Choose an account.';
   if (!draft.date || !/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) return 'Choose a date.';
   if (draft.type === 'transfer') {
@@ -499,6 +542,10 @@ export function validateDraft(draft: { type: TransactionType; amount: number; ac
     if (draft.toAccountId === draft.accountId) return 'Choose two different accounts.';
   }
   if (isPrincipal(draft.type) && !draft.obligationId) return 'Choose which loan this belongs to.';
+  if (isSpaceMove(draft.type)) {
+    if (!draft.otherSpaceId || !draft.pairId) return draft.type === 'move_out' ? 'Choose which Space the money goes to.' : 'Choose which Space the money came from.';
+    if (draft.otherSpaceId === draft.spaceId) return 'Choose two different Spaces.';
+  }
   return null;
 }
 
@@ -510,7 +557,7 @@ export interface IntegrityContext {
   obligations: Obligation[];
 }
 
-const amountText = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+const amountText = (n: number) => formatNumber(n);
 
 /**
  * Checks a draft against the other records in its Space, so a save can never
@@ -525,7 +572,7 @@ export function checkTransaction(draft: TransactionDraft, ctx: IntegrityContext,
   if (!inSpace(ctx.accounts, draft.accountId)) return 'Choose an account from this Space.';
   if (draft.type === 'transfer' && !inSpace(ctx.accounts, draft.toAccountId)) return 'Choose an account from this Space.';
 
-  if (draft.categoryId && draft.type !== 'transfer' && !isPrincipal(draft.type)) {
+  if (draft.categoryId && draft.type !== 'transfer' && !isPrincipal(draft.type) && !isSpaceMove(draft.type)) {
     const category = inSpace(ctx.categories, draft.categoryId);
     if (!category) return 'Choose a category from this Space.';
     const expected = draft.type === 'income' ? 'income' : 'expense';
