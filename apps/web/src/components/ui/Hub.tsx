@@ -37,7 +37,7 @@ export function Hub({ title, subtitle, tabs }: { title: string; subtitle?: strin
         </h1>
         {subtitle && <p className="mt-1 text-[15px] text-ink-3">{subtitle}</p>}
       </header>
-      <nav aria-label={title} className="-mx-4 mb-6 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      <nav aria-label={title} className="scroll-row -mx-4 mb-6 px-4 sm:mx-0 sm:px-0">
         <div ref={track} className="tab-track relative inline-flex min-w-max gap-1 rounded-full p-1">
           <SliderPill box={box} animate={animate} className="tab-pill rounded-full" />
           {tabs.map((t) => (

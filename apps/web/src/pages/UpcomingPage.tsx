@@ -550,7 +550,7 @@ export function UpcomingPage() {
         action={
           // Inside Plan, Regular payments is the tab right beside this one.
           !embedded && (
-            <Link to="/plan/bills/regular" className="text-sm font-bold text-accent hover:text-accent-strong">
+            <Link to="/plan/regular" className="text-sm font-bold text-accent hover:text-accent-strong">
               Regular payments
             </Link>
           )
@@ -635,7 +635,7 @@ export function UpcomingPage() {
             </div>
           )}
         </div>
-        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="scroll-row -mx-4 px-4 sm:mx-0 sm:px-0">
           <Segmented label="Show" value={filter} onChange={(v) => update({ show: v })} options={FILTERS} />
         </div>
       </div>

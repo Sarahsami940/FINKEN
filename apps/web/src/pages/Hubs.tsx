@@ -1,42 +1,20 @@
-import { useLocation, useNavigate } from 'react-router-dom';
 import { Hub } from '../components/ui/Hub';
-import { Segmented } from '../components/ui/Misc';
 import { InsightsPage } from './InsightsPage';
 import { ObligationsPage, PeoplePage } from './OwedPages';
 import { BudgetsPage, GoalsPage, RecurringPage } from './PlanningPages';
 import { TodayPage } from './TodayPage';
 import { UpcomingPage } from './UpcomingPage';
 
-/** Bills: what is coming up, and the regular payments behind it, in one tab. */
-function BillsTab() {
-  const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const regular = pathname.startsWith('/plan/bills/regular');
-  return (
-    <div>
-      <Segmented
-        label="Bills"
-        value={regular ? 'regular' : 'coming'}
-        onChange={(v) => navigate(v === 'regular' ? '/plan/bills/regular' : '/plan/bills', { replace: true })}
-        options={[
-          { value: 'coming', label: 'Coming up' },
-          { value: 'regular', label: 'Regular payments' },
-        ]}
-        className="mb-5"
-      />
-      {regular ? <RecurringPage /> : <UpcomingPage />}
-    </div>
-  );
-}
-
-/** Plan: bills, budgets and goals. Replaces Money's Upcoming, Recurring, Budgets and Goals. */
+/** Plan: bills, regular payments, budgets and goals. Replaces Money's Upcoming, Recurring, Budgets and Goals. */
 export function PlanPage() {
   return (
     <Hub
       title="Plan"
       subtitle="Bills on the way, spending limits, and what you are saving for"
       tabs={[
-        { to: '/plan/bills', label: 'Bills', element: <BillsTab /> },
+        // One row of tabs: bills coming up, and the regular payments behind them, side by side.
+        { to: '/plan/bills', label: 'Bills', element: <UpcomingPage /> },
+        { to: '/plan/regular', label: 'Regular', element: <RecurringPage /> },
         { to: '/plan/budgets', label: 'Budgets', element: <BudgetsPage /> },
         { to: '/plan/goals', label: 'Goals', element: <GoalsPage /> },
       ]}

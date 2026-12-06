@@ -22,7 +22,7 @@ const SCREENS: [string, string][] = [
   ['Home', '/'],
   ['Activity', '/transactions'],
   ['Bills', '/plan/bills'],
-  ['Regular payments', '/plan/bills/regular'],
+  ['Regular payments', '/plan/regular'],
   ['Budgets', '/plan/budgets'],
   ['Goals', '/plan/goals'],
   ['People', '/people/everyone'],

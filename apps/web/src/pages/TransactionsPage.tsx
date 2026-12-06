@@ -164,7 +164,7 @@ export function TransactionsPage() {
 
       <div className="space-y-3">
         <SearchField value={search} onChange={(v) => update({ q: v })} placeholder="Search by description, category, note or amount" />
-        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="scroll-row -mx-4 px-4 sm:mx-0 sm:px-0">
           <Segmented label="Type" value={type} onChange={(v) => update({ type: v })} options={TYPE_OPTIONS} />
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5 [&>*]:min-w-0">

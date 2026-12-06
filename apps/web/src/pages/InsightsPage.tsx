@@ -60,7 +60,7 @@ export function InsightsPage() {
   return (
     <div>
       <PageHeader title="Insights" subtitle={`What ${space.name}'s records are showing, and what to do next`} />
-      <div className="-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      <div className="scroll-row -mx-4 mb-5 px-4 sm:mx-0 sm:px-0">
         <Segmented value={tab} onChange={setTab} options={TABS} label="Insights view" />
       </div>
       {tab === 'overview' && <Overview onFeed={() => setTab('feed')} />}
@@ -488,7 +488,7 @@ function Analytics() {
             {canCombine && <option value={ALL}>All Spaces</option>}
           </Select>
         )}
-        <div className="-mx-4 max-w-[calc(100%+2rem)] overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:max-w-full sm:px-0">
+        <div className="scroll-row -mx-4 max-w-[calc(100%+2rem)] px-4 sm:mx-0 sm:max-w-full sm:px-0">
           <Segmented
             value={range}
             onChange={(v) => update(v === 'custom' ? { range: v, from: dates.from, to: dates.to } : { range: v === '6m' ? null : v, from: null, to: null })}
@@ -569,7 +569,7 @@ function Analytics() {
               }}
             />
             {withIncome === 'both' && (
-              <div className="mt-4 flex gap-2 overflow-x-auto border-t border-line pt-3 text-xs [scrollbar-width:none]">
+              <div className="scroll-row mt-4 flex gap-2 border-t border-line pt-3 text-xs">
                 {view.months.map((m) => (
                   <span key={m.from} className="min-w-14 flex-1 text-center">
                     <span className="block text-ink-3">{formatMonth(m.from, 'short')} net</span>
@@ -680,7 +680,7 @@ function Analytics() {
             )}
           </ChartCard>
 
-          <ChartCard title="Regular payments" subtitle="Active regular payments, as a monthly amount" action={<TextLink to="/plan/bills/regular">Regular payments</TextLink>}>
+          <ChartCard title="Regular payments" subtitle="Active regular payments, as a monthly amount" action={<TextLink to="/plan/regular">Regular payments</TextLink>}>
             {view.recurring.items.length === 0 ? (
               <EmptyState icon={Sparkles} title="No regular payments" message="Add bills and subscriptions to see what they cost each month." className="py-6" />
             ) : (

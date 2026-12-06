@@ -33,7 +33,7 @@ const SCREENS: [RegExp, string][] = [
   [/^\/more\/plans$/, 'plans'],
   // Since Plan, People and Insights became tabs: the same names, so counts before and after compare.
   [/^\/plan\/bills$/, 'upcoming'],
-  [/^\/plan\/bills\/regular$/, 'recurring'],
+  [/^\/plan\/regular$/, 'recurring'],
   [/^\/plan\/budgets$/, 'budgets'],
   [/^\/plan\/goals$/, 'goals'],
   [/^\/people\/everyone$/, 'people'],

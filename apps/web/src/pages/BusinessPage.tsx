@@ -83,12 +83,12 @@ export function BusinessPage() {
     <div>
       <BackButton />
       <PageHeader title="Business" subtitle={`${space.name}: sales, costs, cash and who owes what`} />
-      <div className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      <div className="scroll-row -mx-4 mb-4 px-4 sm:mx-0 sm:px-0">
         <Segmented value={p.tab} onChange={(v) => p.update({ tab: v === 'overview' ? null : v })} options={TABS} label="Business view" />
       </div>
       {USES_RANGE.has(p.tab) && (
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <div className="-mx-4 max-w-[calc(100%+2rem)] overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:max-w-full sm:px-0">
+          <div className="scroll-row -mx-4 max-w-[calc(100%+2rem)] px-4 sm:mx-0 sm:max-w-full sm:px-0">
             <Segmented
               value={p.range}
               onChange={(v) => p.update(v === 'custom' ? { range: v, from: p.dates.from, to: p.dates.to } : { range: v === 'month' ? null : v, from: null, to: null })}

@@ -390,7 +390,7 @@ export function buildInsights({
         ...(share !== null ? [{ label: 'Share of income', value: formatPercent(share) }] : []),
       ],
       tone: share !== null && share > 0.6 ? 'attention' : 'neutral',
-      action: { label: 'Review regular payments', to: '/plan/bills/regular' },
+      action: { label: 'Review regular payments', to: '/plan/regular' },
     });
   }
 

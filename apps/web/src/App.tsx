@@ -101,12 +101,13 @@ export function App() {
               <Route path="money" element={<MoneyPage />} />
               <Route path="business" element={<BusinessPage />} />
               {/* Plan: bills, budgets and goals. People: everyone and money owed. Insights: overview and today. */}
+              <Route path="plan/bills/regular" element={<MovedTo to="/plan/regular" />} />
               <Route path="plan/*" element={<PlanPage />} />
               <Route path="people/*" element={<PeopleHub />} />
               <Route path="insights/*" element={<InsightsHub />} />
               {/* Where these used to be: links in emails, bookmarks and reminders still land in the right place. */}
               <Route path="money/upcoming" element={<MovedTo to="/plan/bills" />} />
-              <Route path="money/recurring" element={<MovedTo to="/plan/bills/regular" />} />
+              <Route path="money/recurring" element={<MovedTo to="/plan/regular" />} />
               <Route path="money/budgets" element={<MovedTo to="/plan/budgets" />} />
               <Route path="money/goals" element={<MovedTo to="/plan/goals" />} />
               <Route path="money/people" element={<MovedTo to="/people/everyone" />} />
