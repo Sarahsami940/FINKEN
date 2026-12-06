@@ -38,8 +38,8 @@ export function Hub({ title, subtitle, tabs }: { title: string; subtitle?: strin
         {subtitle && <p className="mt-1 text-[15px] text-ink-3">{subtitle}</p>}
       </header>
       <nav aria-label={title} className="-mx-4 mb-6 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-        <div ref={track} className="relative inline-flex min-w-max gap-1 rounded-full bg-sunken p-1">
-          <SliderPill box={box} animate={animate} className="btn-primary rounded-full shadow-[0_4px_12px_-4px_rgb(76_43_196/0.55)]" />
+        <div ref={track} className="tab-track relative inline-flex min-w-max gap-1 rounded-full p-1">
+          <SliderPill box={box} animate={animate} className="tab-pill rounded-full" />
           {tabs.map((t) => (
             <NavLink
               key={t.to}

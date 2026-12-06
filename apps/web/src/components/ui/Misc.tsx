@@ -63,8 +63,8 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
   const track = useRef<HTMLDivElement>(null);
   const { box, animate } = useSlider(track, '[aria-checked="true"]', value);
   return (
-    <div ref={track} role="radiogroup" aria-label={label} className={cn('relative inline-flex rounded-full bg-sunken p-1', className)}>
-      <SliderPill box={box} animate={animate} className="btn-primary rounded-full shadow-[0_4px_12px_-4px_rgb(76_43_196/0.55)]" />
+    <div ref={track} role="radiogroup" aria-label={label} className={cn('tab-track relative inline-flex rounded-full p-1', className)}>
+      <SliderPill box={box} animate={animate} className="tab-pill rounded-full" />
       {options.map((option) => {
         const active = option.value === value;
         return (

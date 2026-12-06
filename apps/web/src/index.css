@@ -268,6 +268,21 @@
     background-image: linear-gradient(180deg, var(--color-brand-600), var(--color-brand-800));
   }
 
+  /* Tabs: a visible rounded holder (on white the plain grey would vanish), and a lighter purple pill for the chosen tab. */
+  .tab-track {
+    background-color: #efecf7;
+    border: 1px solid var(--color-line);
+    box-shadow: inset 0 1px 2px rgb(30 15 74 / 0.04);
+  }
+  :root.dark .tab-track {
+    background-color: var(--color-sunken);
+    box-shadow: none;
+  }
+  .tab-pill {
+    background-image: linear-gradient(180deg, var(--color-brand-600), var(--color-brand-800));
+    box-shadow: 0 2px 8px -2px rgb(76 43 196 / 0.5);
+  }
+
   /* A category's icon tile: a soft wash of its own colour, which suits both themes. */
   .cat-icon {
     color: var(--cat);
