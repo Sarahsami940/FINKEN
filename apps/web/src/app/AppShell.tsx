@@ -24,7 +24,8 @@ export function Wordmark({ className }: { className?: string }) {
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'relative flex h-10 items-center gap-3 rounded-full px-3.5 text-sm font-semibold transition-colors',
+    // Shorter screens: smaller rows, so the sidebar never scrolls (docs/DESIGN SPEC.md, layout).
+    'relative flex h-10 [@media(max-height:760px)]:h-8 [@media(max-height:640px)]:h-7 items-center gap-3 rounded-full px-3.5 text-sm font-semibold transition-colors',
     isActive ? 'bg-accent-soft text-accent-strong' : 'text-ink-2 hover:bg-sunken hover:text-ink',
   );
 
@@ -38,10 +39,10 @@ function Sidebar() {
   const isBusiness = spaces.find((sp) => sp.id === activeSpaceId)?.type === 'business';
 
   return (
-    <aside className="glass-blur fixed inset-y-3 left-3 z-30 hidden w-60 flex-col rounded-sheet border px-4 py-5 shadow-card lg:flex">
+    <aside className="glass-blur fixed inset-y-3 left-3 z-30 hidden w-60 flex-col rounded-sheet border px-4 py-5 [@media(max-height:760px)]:py-3 shadow-card lg:flex">
       <Wordmark className="px-2" />
 
-      <div className="mt-6">
+      <div className="mt-6 [@media(max-height:760px)]:mt-3">
         <SpaceSwitcher variant="sidebar" />
       </div>
 
@@ -49,7 +50,7 @@ function Sidebar() {
         <button
           type="button"
           onClick={openMenu}
-          className="mt-4 flex h-11 items-center justify-center gap-2 press btn-primary rounded-full text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgb(76_43_196/0.55)] transition-[background-color,transform] active:scale-[0.98]"
+          className="mt-4 [@media(max-height:760px)]:mt-3 flex h-11 [@media(max-height:760px)]:h-9 items-center justify-center gap-2 press btn-primary rounded-full text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgb(76_43_196/0.55)] transition-[background-color,transform] active:scale-[0.98]"
         >
           <Plus aria-hidden className="size-[18px]" strokeWidth={2.5} />
           Add
@@ -60,17 +61,17 @@ function Sidebar() {
         to="/search"
         className={({ isActive }) =>
           cn(
-            'mt-2 flex h-11 items-center gap-2.5 rounded-control border px-3.5 text-sm font-semibold transition-colors',
+            'mt-2 flex h-11 [@media(max-height:760px)]:h-9 items-center gap-2.5 rounded-full border px-3.5 text-sm font-semibold transition-colors',
             isActive ? 'border-accent bg-surface text-ink' : 'border-line bg-surface text-ink-3 hover:border-line-strong hover:text-ink',
           )
         }
       >
         <Search aria-hidden className="size-[18px]" />
-        <span className="flex-1">Search your money</span>
+        <span className="min-w-0 flex-1 truncate whitespace-nowrap">Search your money</span>
         <kbd className="rounded border border-line px-1.5 text-[11px] font-semibold text-ink-3">/</kbd>
       </NavLink>
 
-      <nav ref={rail} aria-label="Main" className="relative mt-6 flex-1 space-y-1 overflow-y-auto">
+      <nav ref={rail} aria-label="Main" className="relative mt-6 [@media(max-height:760px)]:mt-3 flex-1 space-y-1 [@media(max-height:760px)]:space-y-0.5 overflow-y-auto">
         {/* The bar beside the active item slides to the new one (450ms). */}
         {railBox && (
           <span
@@ -100,10 +101,10 @@ function Sidebar() {
         ))}
       </nav>
 
-      <FeedbackButton variant="ghost" className="mt-2 justify-start" />
+      <FeedbackButton variant="ghost" className="mt-2 justify-start [@media(max-height:760px)]:h-8" />
 
       {user && (
-        <Link to="/more/settings" className="mt-2 flex items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-sunken">
+        <Link to="/more/settings" className="mt-2 flex items-center gap-3 rounded-2xl p-2 [@media(max-height:760px)]:p-1 transition-colors hover:bg-sunken">
           <span aria-hidden className="flex size-9 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent-strong">
             {(user.name.trim() || (user.isGuest ? 'Guest' : (user.email ?? 'Y'))).charAt(0).toUpperCase()}
           </span>

@@ -26,7 +26,7 @@ function apply() {
   if (typeof document === 'undefined') return;
   const dark = choice === 'dark' || (choice === 'system' && deviceDark());
   document.documentElement.classList.toggle('dark', dark);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0B0912' : '#ECEBF2');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0B0912' : '#FFFFFF');
 }
 
 if (typeof window !== 'undefined') {

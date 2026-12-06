@@ -28,14 +28,14 @@
   --color-brand-400: #9b83f5;
 
   /* Theme roles. */
-  --color-page: #ecebf2;
-  --color-canvas: #f5f4f9;
-  --color-surface: rgb(255 255 255 / 0.74);
+  --color-page: #ffffff;
+  --color-canvas: #fafafc;
+  --color-surface: rgb(255 255 255 / 0.82);
   --color-surface-strong: rgb(255 255 255 / 0.92);
-  --color-sunken: #eceaf3;
-  --color-line: #e2dfeb;
+  --color-sunken: #f2f0f8;
+  --color-line: #e6e3ef;
   --color-line-strong: #cfcadd;
-  --color-glass-edge: rgb(206 199 226 / 0.75);
+  --color-glass-edge: rgb(214 208 232 / 0.8);
 
   --color-ink: #14121f;
   --color-ink-2: #45425a;
@@ -160,7 +160,7 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: radial-gradient(60rem 40rem at 0% 0%, rgb(124 92 255 / 0.22), transparent 60%), radial-gradient(50rem 36rem at 100% 100%, rgb(196 120 255 / 0.16), transparent 60%);
+    background: radial-gradient(60rem 40rem at 0% 0%, rgb(124 92 255 / 0.12), transparent 60%), radial-gradient(50rem 36rem at 100% 100%, rgb(196 120 255 / 0.1), transparent 60%);
   }
   :root.dark body::before {
     background: radial-gradient(60rem 40rem at 0% 0%, rgb(98 64 224 / 0.28), transparent 60%), radial-gradient(50rem 36rem at 100% 100%, rgb(150 70 220 / 0.18), transparent 60%);
