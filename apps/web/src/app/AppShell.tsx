@@ -38,7 +38,7 @@ function Sidebar() {
   const isBusiness = spaces.find((sp) => sp.id === activeSpaceId)?.type === 'business';
 
   return (
-    <aside className="glass fixed inset-y-3 left-3 z-30 hidden w-60 flex-col rounded-sheet border px-4 py-5 shadow-card lg:flex">
+    <aside className="glass-blur fixed inset-y-3 left-3 z-30 hidden w-60 flex-col rounded-sheet border px-4 py-5 shadow-card lg:flex">
       <Wordmark className="px-2" />
 
       <div className="mt-6">
@@ -119,7 +119,7 @@ function Sidebar() {
 
 function MobileHeader() {
   return (
-    <header className="glass sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b px-4 lg:hidden">
+    <header className="glass-blur sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b px-4 lg:hidden">
       <Wordmark className="text-xl" />
       <div className="flex min-w-0 items-center gap-1.5">
         <Link to="/search" aria-label="Search your money" className="flex size-10 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-sunken hover:text-ink">

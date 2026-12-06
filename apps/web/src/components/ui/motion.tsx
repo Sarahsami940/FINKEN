@@ -34,28 +34,28 @@ export function SplitTitle({ text }: { text: string }) {
  * then follows later changes straight away, without counting again.
  */
 export function useCountUp(target: number, duration = 900): number {
-  const [value, setValue] = useState(() => (reduced() ? target : 0));
-  const counted = useRef(false);
+  const [value, setValue] = useState(0);
+  // Once counted (or with reduced motion), the real number shows in the same render it changes: never a stale frame.
+  const [done, setDone] = useState(reduced);
+  // The count always heads for the latest value, even if it changes while counting.
+  const latest = useRef(target);
+  latest.current = target;
 
   useEffect(() => {
-    if (counted.current || reduced()) {
-      setValue(target);
-      return;
-    }
-    counted.current = true;
+    if (done) return;
     const start = performance.now();
     let frame = 0;
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - (1 - t) ** 4;
-      setValue(Math.round(target * eased));
+      setValue(Math.round(latest.current * (1 - (1 - t) ** 4)));
       if (t < 1) frame = requestAnimationFrame(tick);
+      else setDone(true);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [target, duration]);
+  }, [done, duration]);
 
-  return value;
+  return done ? target : value;
 }
 
 /** An amount that counts up when it first appears. `format` turns the number into text. */

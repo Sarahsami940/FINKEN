@@ -89,7 +89,8 @@ test('an accountant reviews a business Space and fixes a category, and adds noth
   await owner.page.getByLabel('Amount', { exact: true }).fill('12000');
   await openDetails(owner.page);
   await owner.page.getByLabel('Description').fill('Logo design');
-  await owner.page.getByRole('button', { name: 'Save', exact: true }).click();
+  // Saved on the server before the owner moves on, as it would be by the time an accountant looks.
+  await Promise.all([owner.page.waitForResponse((r) => r.url().endsWith('/api/v1/batch') && r.ok()), owner.page.getByRole('button', { name: 'Save', exact: true }).click()]);
 
   await owner.page.goto(`${ACCOUNT_URL}/more/spaces`);
   await owner.page.getByRole('button', { name: /^Share / }).click();
@@ -226,7 +227,7 @@ test('a new account gets three first steps that tick themselves off, and nothing
   await page.goto(`${ACCOUNT_URL}/plan/budgets`);
   await page.getByRole('button', { name: 'New budget' }).first().click();
   await page.getByRole('dialog').getByLabel('Amount', { exact: true }).fill('20000');
-  await page.getByRole('dialog').getByRole('button', { name: 'Create budget' }).click();
+  await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/v1/batch') && r.ok()), page.getByRole('dialog').getByRole('button', { name: 'Create budget' }).click()]);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goto(ACCOUNT_URL);
   await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeVisible();

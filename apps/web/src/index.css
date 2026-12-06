@@ -196,8 +196,17 @@
 }
 
 @layer components {
-  /* Frosted glass: cards, bars, sheets. Falls back to a solid surface where blur is not supported. */
+  /*
+   * Glass. Cards sit still over a smooth glow, where blurring changes almost nothing you can see, so
+   * they are translucent only (.glass). Blur, which costs a lot on phones without a strong graphics
+   * chip, is kept for what content scrolls under: the bars, the sidebar and dialogs (.glass-blur,
+   * .glass-strong). Falls back to a solid surface where blur is not supported.
+   */
   .glass {
+    background-color: var(--color-surface);
+    border-color: var(--color-glass-edge);
+  }
+  .glass-blur {
     background-color: var(--color-surface);
     border-color: var(--color-glass-edge);
     backdrop-filter: blur(18px) saturate(1.5);
@@ -209,7 +218,7 @@
     -webkit-backdrop-filter: blur(24px) saturate(1.5);
   }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .glass,
+    .glass-blur,
     .glass-strong {
       background-color: var(--color-surface-strong);
     }
