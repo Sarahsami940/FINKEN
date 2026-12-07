@@ -196,22 +196,16 @@
 }
 
 /* The featured card's light moves very slowly, so it feels alive without drawing the eye. */
-@keyframes hero-drift {
-  from {
-    background-position: 0% 0%;
+/* The featured card's spots of light wander slowly over it, each on its own path. */
+@keyframes hero-mesh {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
   }
-  to {
-    background-position: 100% 100%;
+  50% {
+    transform: translate(6%, -5%) rotate(18deg) scale(1.08);
   }
-}
-@keyframes hero-glow {
-  from {
-    transform: translate(0, 0) scale(1);
-    opacity: 0.7;
-  }
-  to {
-    transform: translate(-7rem, 5rem) scale(1.25);
-    opacity: 1;
+  100% {
+    transform: translate(-5%, 4%) rotate(-12deg) scale(1.04);
   }
 }
 
@@ -249,15 +243,13 @@
     position: relative;
     overflow: hidden;
     color: #fff;
-    /* Deep purple: from the dark brand shade to almost black, shifting slowly (hero-drift). */
-    background: linear-gradient(135deg, var(--color-brand-800), #130c2c 55%, #2a1d63);
-    background-size: 200% 200%;
-    animation: hero-drift 8s ease-in-out infinite alternate;
+    /* Deep purple, with spots of lighter purple, violet and blue moving over it (::before). */
+    background: linear-gradient(135deg, var(--color-brand-800), #130c2c);
     box-shadow:
       0 18px 40px -16px rgb(76 43 196 / 0.4),
       inset 0 1px 0 rgb(255 255 255 / 0.12);
   }
-  /* Fine concentric rings from the top right corner, fading out across the card; a soft glow beneath them. */
+  /* ::before: the moving spots of colour. ::after: fine concentric rings from the top right, fading across the card. */
   .card-hero::before,
   .card-hero::after {
     content: "";
@@ -265,13 +257,11 @@
     pointer-events: none;
   }
   .card-hero::before {
-    width: 30rem;
-    height: 30rem;
-    right: -15rem;
-    top: -15rem;
-    border-radius: 9999px;
-    background: radial-gradient(circle, rgb(155 131 245 / 0.3), transparent 60%);
-    animation: hero-glow 6s ease-in-out infinite alternate;
+    inset: -35%;
+    background:
+      radial-gradient(circle at 28% 32%, rgb(124 92 255 / 0.55), transparent 32%), radial-gradient(circle at 78% 22%, rgb(190 110 255 / 0.38), transparent 28%),
+      radial-gradient(circle at 66% 78%, rgb(80 96 255 / 0.4), transparent 32%), radial-gradient(circle at 18% 82%, rgb(165 85 235 / 0.32), transparent 28%);
+    animation: hero-mesh 14s ease-in-out infinite alternate;
   }
   .card-hero::after {
     inset: 0;
