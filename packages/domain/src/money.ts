@@ -619,3 +619,39 @@ export function checkTransaction(draft: TransactionDraft, ctx: IntegrityContext,
   }
   return null;
 }
+
+/** Spending split by what it was for (a category's need, want or saving), plus spending whose category has no type yet. */
+export interface SpendTypeSplit {
+  need: number;
+  want: number;
+  saving: number;
+  /** Categories without a type, and uncategorised spending. */
+  unset: number;
+  total: number;
+}
+
+/**
+ * How much went to needs, wants and saving. Built on spendingByCategory, so a
+ * refund lowers the type of the category it came back to. Only spending counts:
+ * transfers, moves between Spaces and money owed are left out, as everywhere.
+ */
+export function spendingByType(transactions: Transaction[], categories: Category[]): SpendTypeSplit {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const split: SpendTypeSplit = { need: 0, want: 0, saving: 0, unset: 0, total: 0 };
+  for (const row of spendingByCategory(transactions, categories)) {
+    if (row.amount <= 0) continue;
+    const type = row.categoryId ? byId.get(row.categoryId)?.spendType : undefined;
+    split[type ?? 'unset'] += row.amount;
+    split.total += row.amount;
+  }
+  return split;
+}
+
+/**
+ * The starting balance that makes an account hold `balanceToday` after everything recorded in it.
+ * Lets people correct an account by typing what it holds now, without touching their transactions.
+ */
+export function openingForBalance(accountId: string, balanceToday: number, transactions: Transaction[]): number {
+  const recorded = transactions.reduce((sum, t) => sum + accountDelta(t, accountId), 0);
+  return balanceToday - recorded;
+}

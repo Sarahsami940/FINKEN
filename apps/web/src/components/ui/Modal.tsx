@@ -14,6 +14,9 @@ interface ModalProps {
   size?: 'sm' | 'md';
 }
 
+/** Open dialogs, newest last. Only the top one answers Escape and keeps Tab inside it. */
+const openDialogs: HTMLElement[] = [];
+
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /** Dialog that is a centred panel on desktop and a bottom sheet on mobile. */
@@ -55,7 +58,11 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     const first = panel.current?.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current;
     first?.focus();
 
+    const self = panel.current;
+    if (self) openDialogs.push(self);
     const onKey = (e: KeyboardEvent) => {
+      // A dialog opened on top of this one (such as New category over Add) handles the keys instead.
+      if (openDialogs[openDialogs.length - 1] !== self) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         onCloseRef.current();
@@ -76,6 +83,8 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     };
     document.addEventListener('keydown', onKey);
     return () => {
+      const at = self ? openDialogs.lastIndexOf(self) : -1;
+      if (at >= 0) openDialogs.splice(at, 1);
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
       previous?.focus?.();

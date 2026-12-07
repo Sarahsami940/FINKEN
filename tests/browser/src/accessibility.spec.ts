@@ -30,6 +30,8 @@ const SCREENS: [string, string][] = [
   ['You owe', '/people/you-owe'],
   ['Loans', '/people/loans'],
   ['Insights', '/insights/overview'],
+  ['Insights analytics', '/insights/analytics'],
+  ['Finken noticed', '/insights/noticed'],
   ['Today', '/insights/today'],
   ['Accounts', '/money'],
   ['Search', '/search'],

@@ -234,3 +234,54 @@ test('a new account gets three first steps that tick themselves off, and nothing
   await expect(page.getByRole('region', { name: 'Getting started' })).toHaveCount(0);
   await context.close();
 });
+
+test('a category made from the Add form is chosen, and accounts and goal entries are changed, not added to', async ({ page }) => {
+  await enterAsGuest(page);
+
+  // + New category, on top of the Add form, with what it is for.
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  const form = page.getByRole('dialog', { name: 'Add transaction' });
+  await form.getByLabel('Amount', { exact: true }).fill('1200');
+  await form.getByRole('button', { name: 'New category' }).click();
+  const made = page.getByRole('dialog', { name: 'New category' });
+  await made.getByLabel('Name').fill('Pets');
+  await made.getByRole('radio', { name: 'Want' }).click();
+  await made.getByRole('button', { name: 'Add category' }).click();
+  await expect(made).toHaveCount(0);
+  await expect(form.getByRole('button', { name: 'Pets' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(form.getByLabel('Amount', { exact: true })).toHaveValue('1,200');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form).toHaveCount(0);
+
+  // What spending was for.
+  await page.goto(`${LOCAL_URL}/insights/analytics`);
+  await expect(page.getByRole('heading', { name: 'Needs, wants and saving' })).toBeVisible();
+  await page.goto(`${LOCAL_URL}/more/categories`);
+  await expect(page.getByRole('link', { name: /^Pets/ }).first()).toContainText('Want');
+
+  // An account is corrected by typing what it holds now.
+  await page.goto(`${LOCAL_URL}/money`);
+  await page.getByRole('button', { name: 'Edit Cash' }).click();
+  const account = page.getByRole('dialog', { name: 'Edit account' });
+  await account.getByLabel(/^Balance today/).fill('5000');
+  await account.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('link', { name: /Cash/ }).first()).toContainText('Rs. 5,000');
+
+  // A goal entry is changed in place.
+  await page.goto(`${LOCAL_URL}/plan/goals`);
+  await page
+    .getByRole('button', { name: /Emergency Fund/ })
+    .first()
+    .click();
+  const goal = page.getByRole('dialog', { name: 'Emergency Fund' });
+  const entries = goal.getByRole('listitem');
+  const count = await entries.count();
+  await goal.getByRole('button', { name: 'Change this entry' }).first().click();
+  await goal.getByLabel(/^Amount/).fill('1');
+  await goal.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Entry changed')).toBeVisible();
+  // The entry itself changed; no new one was added.
+  await expect(entries.first()).toContainText('+Rs. 1');
+  await expect(entries.first()).not.toContainText('+Rs. 1,');
+  await expect(entries).toHaveCount(count);
+});

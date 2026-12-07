@@ -950,6 +950,7 @@ export class AppStore {
       color: draft.color,
       subcategories: this.buildSubcategories(draft),
       ...(draft.kind === 'expense' && draft.costType ? { costType: draft.costType } : {}),
+      ...(draft.kind === 'expense' && draft.spendType ? { spendType: draft.spendType } : {}),
       ...(draft.notes?.trim() ? { notes: draft.notes.trim().slice(0, 400) } : {}),
     };
     this.set({ categories: [...this.state.categories, category] });
@@ -972,6 +973,7 @@ export class AppStore {
       color: draft.color,
       subcategories: this.buildSubcategories(fixed),
       costType: current.kind === 'expense' ? (draft.costType ?? current.costType) : undefined,
+      spendType: current.kind === 'expense' ? (draft.spendType ?? current.spendType) : undefined,
       notes: draft.notes === undefined ? current.notes : draft.notes.trim().slice(0, 400) || undefined,
     };
     // Transactions that used a removed subcategory fall back to the category alone.
@@ -1475,6 +1477,24 @@ export class AppStore {
     this.set({ goalEntries: [...this.state.goalEntries, entry] });
     this.save('goalEntries', entry);
     return { ok: true, entry };
+  }
+
+  /**
+   * Changes an entry in place: its amount, date or note. Replaces it, rather than adding another on
+   * top, as long as the goal's saved total would not go below zero.
+   */
+  updateGoalEntry(id: ID, input: { amount: number; date: ISODate; note?: string }): Result {
+    const entry = this.state.goalEntries.find((e) => e.id === id);
+    if (!entry || !this.ownsSpace(entry.spaceId)) return { ok: false, error: 'That entry no longer exists.' };
+    if (!this.canEdit(entry.spaceId)) return { ok: false, error: VIEW_ONLY };
+    if (!isMinorAmount(input.amount) || input.amount === 0) return { ok: false, error: 'Enter an amount greater than zero.' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { ok: false, error: 'Choose a date.' };
+    const others = this.state.goalEntries.filter((e) => e.id !== id);
+    if (goalSaved(entry.goalId, others) + input.amount < 0) return { ok: false, error: 'That would leave less than zero saved in this goal.' };
+    const changed: GoalEntry = { ...entry, amount: input.amount, date: input.date, note: input.note?.trim() || undefined };
+    this.set({ goalEntries: this.state.goalEntries.map((e) => (e.id === id ? changed : e)) });
+    this.save('goalEntries', changed);
+    return { ok: true };
   }
 
   /** Removes one entry, as long as the goal's saved total would not go below zero. */

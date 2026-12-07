@@ -15,7 +15,7 @@ import {
   occurrenceId,
 } from '@finken/domain/planning';
 import type { Budget, BudgetFrequency, Goal, ID, Recurring, RecurringFrequency } from '@finken/domain/types';
-import { Check, Minus, Pause, PiggyBank, Play, Plus, Repeat, SkipForward, Target, Trash2, X } from 'lucide-react';
+import { Check, Minus, Pause, Pencil, PiggyBank, Play, Plus, Repeat, SkipForward, Target, Trash2, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ALERT_STYLE } from '../components/money/budgetStyle';
@@ -547,6 +547,8 @@ function GoalSheet({ goalId, onClose }: { goalId: ID | null; onClose: () => void
   const [date, setDate] = useState(today());
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Set while changing an entry already in the history, rather than adding a new one.
+  const [editingEntry, setEditingEntry] = useState<ID | null>(null);
   const goal = goals.find((g) => g.id === goalId);
   if (!goal || !space) return null;
 
@@ -558,9 +560,19 @@ function GoalSheet({ goalId, onClose }: { goalId: ID | null; onClose: () => void
 
   function start(next: 'add' | 'take') {
     setAction(next);
+    setEditingEntry(null);
     setAmount('');
     setNote('');
     setDate(today());
+    setError(null);
+  }
+
+  function editEntry(entry: (typeof entries)[number]) {
+    setAction(entry.amount > 0 ? 'add' : 'take');
+    setEditingEntry(entry.id);
+    setAmount(moneyToInput(Math.abs(entry.amount)));
+    setNote(entry.note ?? '');
+    setDate(entry.date);
     setError(null);
   }
 
@@ -568,7 +580,17 @@ function GoalSheet({ goalId, onClose }: { goalId: ID | null; onClose: () => void
     e.preventDefault();
     const value = parseMoney(amount);
     if (!Number.isFinite(value) || value <= 0) return setError('Enter an amount greater than zero.');
-    const result = store.addGoalEntry(goal!.id, { amount: action === 'take' ? -value : value, date, note }, requestId);
+    const signed = action === 'take' ? -value : value;
+    if (editingEntry) {
+      // Changing an entry replaces it: the saved total moves by the difference, not by the whole amount again.
+      const result = store.updateGoalEntry(editingEntry, { amount: signed, date, note });
+      if (!result.ok) return setError(result.error);
+      toast('Entry changed');
+      setEditingEntry(null);
+      setAction(null);
+      return;
+    }
+    const result = store.addGoalEntry(goal!.id, { amount: signed, date, note }, requestId);
     if (!result.ok) return setError(result.error);
     nextRequest();
     toast(action === 'take' ? `${money(value)} taken out of ${goal!.name}` : `${money(value)} added to ${goal!.name}`);
@@ -645,7 +667,7 @@ function GoalSheet({ goalId, onClose }: { goalId: ID | null; onClose: () => void
 
         {moving ? (
           <form onSubmit={save} noValidate className="mt-4 space-y-3 rounded-card border border-line p-4">
-            <p className="text-sm font-bold text-ink">{action === 'add' ? 'Add money to this goal' : 'Take money out of this goal'}</p>
+            <p className="text-sm font-bold text-ink">{editingEntry ? 'Change this entry' : action === 'add' ? 'Add money to this goal' : 'Take money out of this goal'}</p>
             <div className="grid grid-cols-2 gap-3">
               <Field label={`Amount (${currencySymbol(currency)})`}>
                 {(id) => (
@@ -674,9 +696,16 @@ function GoalSheet({ goalId, onClose }: { goalId: ID | null; onClose: () => void
             )}
             <p className="text-[13px] leading-relaxed text-ink-3">This marks money as set aside. It does not move anything between your accounts and is not counted as spending.</p>
             <div className="flex justify-end gap-2">
-              <Button onClick={() => setAction(null)}>Cancel</Button>
+              <Button
+                onClick={() => {
+                  setAction(null);
+                  setEditingEntry(null);
+                }}
+              >
+                Cancel
+              </Button>
               <Button type="submit" variant="primary">
-                {action === 'add' ? 'Add money' : 'Take out'}
+                {editingEntry ? 'Save changes' : action === 'add' ? 'Add money' : 'Take out'}
               </Button>
             </div>
           </form>
@@ -695,6 +724,9 @@ function GoalSheet({ goalId, onClose }: { goalId: ID | null; onClose: () => void
                         <span className="block text-[13px] text-ink-3">{formatDay(e.date)}</span>
                       </span>
                       <span className={cn('money font-bold', e.amount > 0 ? 'text-positive' : 'text-ink')}>{formatMoney(e.amount, currency, { signed: true })}</span>
+                      <IconButton label="Change this entry" onClick={() => editEntry(e)}>
+                        <Pencil className="size-4" />
+                      </IconButton>
                       <IconButton label="Remove this entry" onClick={() => removeEntry(e.id)}>
                         <X className="size-4" />
                       </IconButton>

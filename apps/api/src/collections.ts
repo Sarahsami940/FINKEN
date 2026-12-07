@@ -76,6 +76,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
       text('color', 'color', { max: 40, fallback: '' }),
       { key: 'subcategories', col: 'subcategories', kind: 'json', required: true },
       text('costType', 'cost_type', { oneOf: ['direct', 'operating'] }),
+      text('spendType', 'spend_type', { oneOf: ['need', 'want', 'saving'] }),
       text('notes', 'notes', { max: 400 }),
     ],
   },

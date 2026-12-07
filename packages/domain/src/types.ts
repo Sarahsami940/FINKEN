@@ -73,6 +73,9 @@ export interface Subcategory {
  */
 export type CostType = 'direct' | 'operating';
 
+/** What spending in a category is for: something needed, something wanted, or money set aside. */
+export type SpendType = 'need' | 'want' | 'saving';
+
 export interface Category {
   id: ID;
   spaceId: ID;
@@ -84,12 +87,14 @@ export interface Category {
   subcategories: Subcategory[];
   /** Spending categories only. Undefined is treated as operating. */
   costType?: CostType;
+  /** Spending categories only: need, want or saving. Undefined until the person (or a default) sets it. */
+  spendType?: SpendType;
   /** What belongs here, in the person's own words. Shown when the category is chosen. */
   notes?: string;
 }
 
 export type CategoryDraft = Pick<Category, 'name' | 'kind' | 'icon' | 'color'> &
-  Partial<Pick<Category, 'costType' | 'notes'>> & {
+  Partial<Pick<Category, 'costType' | 'spendType' | 'notes'>> & {
     /** Existing subcategories keep their id; new ones have none yet. */
     subcategories: { id?: ID; name: string }[];
   };

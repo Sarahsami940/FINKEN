@@ -3,12 +3,13 @@ import { formatDay, today } from '@finken/domain/dates';
 import { currencySymbol, moneyToInput, parseMoney } from '@finken/domain/format';
 import { habits, isPrincipal, refundedAmount, transactionLabel, validateDraft } from '@finken/domain/money';
 import type { ID, Transaction, TransactionType } from '@finken/domain/types';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Plus } from 'lucide-react';
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppState } from '../../data/hooks';
 import { store } from '../../data/store';
 import { track } from '../../data/usage';
+import { CategoryEditor } from '../../pages/CategoriesPage';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
 import { Field, Input, Select, Textarea } from '../ui/Field';
@@ -100,6 +101,8 @@ export function TransactionForm({ request, onClose, shortcuts, otherActions }: T
   const quick = !source && !refundOf && !capture;
   const [showDetails, setShowDetails] = useState(!quick);
   const [allCategories, setAllCategories] = useState(false);
+  // "+ New category": made on top of this form, then chosen, keeping what was already typed.
+  const [creatingCategory, setCreatingCategory] = useState(false);
 
   const space = state.spaces.find((s) => s.id === spaceId);
   const activeSpaces = state.spaces.filter((s) => s.status === 'active' || s.id === spaceId);
@@ -297,6 +300,16 @@ export function TransactionForm({ request, onClose, shortcuts, otherActions }: T
                 })}
               </div>
             )}
+            {store.canEdit(spaceId) && (
+              <button
+                type="button"
+                onClick={() => setCreatingCategory(true)}
+                className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent-strong hover:underline"
+              >
+                <Plus aria-hidden className="size-4" />
+                New category
+              </button>
+            )}
             {shownCategories.length < categories.length && (
               <button type="button" onClick={() => setAllCategories(true)} className="mt-2 text-[13px] font-semibold text-accent-strong hover:underline">
                 All categories ({categories.length})
@@ -432,6 +445,20 @@ export function TransactionForm({ request, onClose, shortcuts, otherActions }: T
         )}
       </form>
       {quick && otherActions}
+      {creatingCategory && (type === 'expense' || type === 'income') && (
+        <CategoryEditor
+          spaceId={spaceId}
+          category={null}
+          kind={type}
+          used={0}
+          onClose={() => setCreatingCategory(false)}
+          onCreated={(made) => {
+            setCategoryId(made.id);
+            setSubcategoryId(undefined);
+            setAllCategories(true);
+          }}
+        />
+      )}
     </Modal>
   );
 }

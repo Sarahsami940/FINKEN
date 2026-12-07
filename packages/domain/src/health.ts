@@ -244,7 +244,7 @@ export function moneyHealth(input: PlanningInput, anchor: ISODate = today(), onl
       score = clamp((rate + 0.1) / 0.3);
       note = rate >= 0 ? `You kept ${pct(rate)} of your income over the last three full months.` : `Spending was ${pct(-rate)} more than income over the last three full months.`;
     }
-    factors.push({ key: 'kept', label: 'Money kept', score, note, to: '/insights?tab=analytics' });
+    factors.push({ key: 'kept', label: 'Money kept', score, note, to: '/insights/analytics' });
   }
 
   // 3. Savings progress: goals on schedule, judged by what was set aside lately.
@@ -309,7 +309,7 @@ export function moneyHealth(input: PlanningInput, anchor: ISODate = today(), onl
       score = clamp(1 - (cv - 0.15) / 0.45);
       note = cv <= 0.15 ? 'Monthly spending has been steady.' : `Monthly spending has typically moved by about ${pct(cv)} from month to month.`;
     }
-    factors.push({ key: 'steadiness', label: 'Spending steadiness', score, note, to: '/insights?tab=analytics' });
+    factors.push({ key: 'steadiness', label: 'Spending steadiness', score, note, to: '/insights/analytics' });
   }
 
   // 6. Money owed: anything overdue, either way.

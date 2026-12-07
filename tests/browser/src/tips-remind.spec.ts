@@ -40,7 +40,7 @@ test('remind someone who owes you on WhatsApp, with the message written for you'
 test('"Remind" from Insights opens the reminder', async ({ page }) => {
   await enterAsGuest(page);
   await page.goto(`${LOCAL_URL}/insights`);
-  await page.getByRole('radio', { name: 'Finken noticed' }).click();
+  await page.getByRole('link', { name: 'Noticed', exact: true }).click();
   const remind = page.getByRole('link', { name: /^Remind / }).first();
   const name = (await remind.innerText()).replace(/^Remind /, '').trim();
   await remind.click();

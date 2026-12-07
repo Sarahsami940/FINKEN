@@ -38,13 +38,15 @@ export function PeopleHub() {
   );
 }
 
-/** Insights: the overview and Money Health, and today on its own. Replaces the separate Today page. */
+/** Insights: the overview, analytics, what Finken noticed, and today, in one row of tabs. Replaces the separate Today page. */
 export function InsightsHub() {
   return (
     <Hub
       title="Insights"
       tabs={[
-        { to: '/insights/overview', label: 'Overview', element: <InsightsPage /> },
+        { to: '/insights/overview', label: 'Overview', element: <InsightsPage view="overview" /> },
+        { to: '/insights/analytics', label: 'Analytics', element: <InsightsPage view="analytics" /> },
+        { to: '/insights/noticed', label: 'Noticed', element: <InsightsPage view="feed" /> },
         { to: '/insights/today', label: 'Today', element: <TodayPage /> },
       ]}
     />

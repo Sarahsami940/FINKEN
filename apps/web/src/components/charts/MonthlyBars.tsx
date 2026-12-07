@@ -19,7 +19,9 @@ export function MonthlyBars({ data, currency, showIncome = false, onSelect, clas
 
   return (
     <div className={className}>
-      <div role="img" aria-label={`Monthly overview. ${summary}`} className="flex h-44 items-end gap-2 sm:gap-4">
+      {/* A picture when it only shows; a group of buttons (each with its own figures) when the months can be clicked. */}
+      {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: the role is chosen at run time, and both group and img take a label. */}
+      <div role={onSelect ? 'group' : 'img'} aria-label={onSelect ? 'Monthly overview' : `Monthly overview. ${summary}`} className="flex h-44 items-end gap-2 sm:gap-4">
         {data.map((point, i) => {
           const latest = i === data.length - 1;
           const title = `${formatMonthYear(point.month)}\nSpent ${formatMoney(point.spent, currency)}${showIncome ? `\nIncome ${formatMoney(point.income, currency)}` : ''}`;
@@ -48,7 +50,14 @@ export function MonthlyBars({ data, currency, showIncome = false, onSelect, clas
           );
           const cls = 'group flex h-full min-w-0 flex-1 flex-col items-center';
           return onSelect ? (
-            <button key={point.month} type="button" title={title} onClick={() => onSelect(point)} className={cn(cls, 'rounded-lg')}>
+            <button
+              key={point.month}
+              type="button"
+              title={title}
+              aria-label={`${formatMonthYear(point.month)}: spent ${formatMoney(point.spent, currency)}${showIncome ? `, income ${formatMoney(point.income, currency)}` : ''}. Show these transactions`}
+              onClick={() => onSelect(point)}
+              className={cn(cls, 'rounded-lg')}
+            >
               {bars}
             </button>
           ) : (

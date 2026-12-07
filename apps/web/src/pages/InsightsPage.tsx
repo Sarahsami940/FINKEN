@@ -14,13 +14,13 @@ import { formatDay, formatMonth, formatMonthYear, monthRange, today } from '@fin
 import { formatMoney, formatPercent } from '@finken/domain/format';
 import { DEFAULT_SAFE_OPTIONS, HEALTH_LABEL, type HealthLevel, healthChange, moneyHealth, type PlanningInput, type SafeToSpendOptions, safeToSpend } from '@finken/domain/health';
 import { buildInsights, INSIGHT_SECTIONS, type Insight, type InsightSection } from '@finken/domain/insights';
-import { inPeriod, spendingByCategory, summarize } from '@finken/domain/money';
+import { inPeriod, spendingByCategory, spendingByType, summarize } from '@finken/domain/money';
 import { colorOf } from '@finken/domain/palette';
 import { frequencyLabel } from '@finken/domain/planning';
 import type { Category, Transaction } from '@finken/domain/types';
 import { ArrowRight, Info, Lightbulb, ShieldCheck, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { DonutChart } from '../components/charts/DonutChart';
 import { MiniBars } from '../components/charts/MiniBars';
 import { MonthlyBars } from '../components/charts/MonthlyBars';
@@ -32,12 +32,8 @@ import { Input, Select } from '../components/ui/Field';
 import { Badge, EmptyState, PageHeader, ProgressBar, Segmented } from '../components/ui/Misc';
 import { useAppState, useSpaceData } from '../data/hooks';
 
-type Tab = 'overview' | 'analytics' | 'feed';
-const TABS: { value: Tab; label: string }[] = [
-  { value: 'overview', label: 'Overview' },
-  { value: 'analytics', label: 'Analytics' },
-  { value: 'feed', label: 'Finken noticed' },
-];
+/** Which part of Insights to show: each is its own tab in the Insights hub. */
+export type InsightsView = 'overview' | 'analytics' | 'feed';
 
 const TONE: Record<Insight['tone'], string> = {
   neutral: 'bg-accent-soft text-accent-strong',
@@ -45,27 +41,23 @@ const TONE: Record<Insight['tone'], string> = {
   attention: 'bg-warning-soft text-warning',
 };
 
-export function InsightsPage() {
+export function InsightsPage({ view }: { view: InsightsView }) {
   const { space } = useSpaceData();
-  const [params, setParams] = useSearchParams();
-  const tab: Tab = TABS.some((t) => t.value === params.get('tab')) ? (params.get('tab') as Tab) : 'overview';
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
 
-  function setTab(value: Tab) {
-    const next = new URLSearchParams();
-    if (value !== 'overview') next.set('tab', value);
-    setParams(next, { replace: true });
-  }
+  // Old links (?tab=analytics, ?tab=feed) go to their tab.
+  const legacy = params.get('tab');
+  if (legacy === 'analytics') return <Navigate to="/insights/analytics" replace />;
+  if (legacy === 'feed') return <Navigate to="/insights/noticed" replace />;
 
   if (!space) return null;
   return (
     <div>
       <PageHeader title="Insights" subtitle={`What ${space.name}'s records are showing, and what to do next`} />
-      <div className="scroll-row -mx-4 mb-5 px-4 sm:mx-0 sm:px-0">
-        <Segmented value={tab} onChange={setTab} options={TABS} label="Insights view" />
-      </div>
-      {tab === 'overview' && <Overview onFeed={() => setTab('feed')} />}
-      {tab === 'analytics' && <Analytics />}
-      {tab === 'feed' && <Feed />}
+      {view === 'overview' && <Overview onFeed={() => navigate('/insights/noticed')} />}
+      {view === 'analytics' && <Analytics />}
+      {view === 'feed' && <Feed />}
     </div>
   );
 }
@@ -427,7 +419,6 @@ function Analytics() {
 
   function update(changes: Record<string, string | null>) {
     const next = new URLSearchParams(params);
-    next.set('tab', 'analytics');
     for (const [k, v] of Object.entries(changes)) {
       if (v) next.set(k, v);
       else next.delete(k);
@@ -455,6 +446,7 @@ function Analytics() {
       totals: summarize(list),
       months,
       byCategory: spendingByCategory(list, data.categories).filter((c) => c.amount > 0),
+      byType: spendingByType(list, data.categories),
       trends: categoryTrends(data.transactions, data.categories, dates, 5, now),
       adherence: budgetAdherence(data.budgets, data.budgetTransactions, now, 6),
       recurring: recurringBreakdown(data.recurring),
@@ -609,6 +601,47 @@ function Analytics() {
               </div>
             )}
           </ChartCard>
+
+          {!(active.space?.type === 'business' && !allSpaces) && view.byType.total > 0 && (
+            <ChartCard title="Needs, wants and saving" subtitle="What your spending was for, over the range" action={<TextLink to="/more/categories">Categories</TextLink>}>
+              {(() => {
+                const t = view.byType;
+                const parts = [
+                  { key: 'need', label: 'Needs', amount: t.need, color: 'var(--color-accent)' },
+                  { key: 'want', label: 'Wants', amount: t.want, color: 'var(--color-warning)' },
+                  { key: 'saving', label: 'Saving', amount: t.saving, color: 'var(--color-positive)' },
+                  { key: 'unset', label: 'No type yet', amount: t.unset, color: 'var(--color-line-strong)' },
+                ].filter((p) => p.amount > 0);
+                return (
+                  <>
+                    <div
+                      role="img"
+                      aria-label={parts.map((p) => `${p.label} ${formatPercent(p.amount / t.total)}`).join(', ')}
+                      className="flex h-3 overflow-hidden rounded-full bg-sunken"
+                    >
+                      {parts.map((p) => (
+                        <span key={p.key} className="grow-x h-full" style={{ width: `${(p.amount / t.total) * 100}%`, background: p.color }} />
+                      ))}
+                    </div>
+                    <ul className="mt-4 space-y-2.5">
+                      {parts.map((p) => (
+                        <li key={p.key} className="flex items-center gap-3 text-sm">
+                          <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: p.color }} />
+                          <span className="min-w-0 flex-1 truncate font-semibold text-ink">{p.label}</span>
+                          <span className="text-xs text-ink-3">{formatPercent(p.amount / t.total)}</span>
+                          <span className="money font-bold text-ink">{money(p.amount)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-3 text-xs leading-relaxed text-ink-3">
+                      A common guide is about half on needs, under a third on wants, and a fifth or more saved.
+                      {t.unset > 0 && ' Give each category a type in Categories to see all your spending here.'}
+                    </p>
+                  </>
+                );
+              })()}
+            </ChartCard>
+          )}
 
           <ChartCard title="Spending trends" subtitle="Your largest categories, month by month">
             {view.trends.length === 0 ? (

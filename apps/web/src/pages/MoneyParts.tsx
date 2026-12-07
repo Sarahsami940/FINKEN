@@ -1,6 +1,6 @@
 import { formatDay, formatDueLabel } from '@finken/domain/dates';
 import { currencySymbol, formatMoney, moneyToInput, parseMoney } from '@finken/domain/format';
-import { owedSummary, owedToYouKind } from '@finken/domain/money';
+import { accountBalances, openingForBalance, owedSummary, owedToYouKind } from '@finken/domain/money';
 import type { Account, AccountKind, ID, ObligationKind } from '@finken/domain/types';
 import { Archive, ArchiveRestore, Trash2 } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
@@ -13,7 +13,7 @@ import { Field, Input } from '../components/ui/Field';
 import { Badge, Segmented } from '../components/ui/Misc';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
-import { useSpaceData } from '../data/hooks';
+import { useAppState, useSpaceData } from '../data/hooks';
 import { store } from '../data/store';
 
 const KIND_OPTIONS: { value: AccountKind; label: string }[] = [
@@ -42,14 +42,19 @@ export function AccountEditor({ spaceId, currency, account, onClose }: AccountEd
   const toast = useToast();
   const [name, setName] = useState(account?.name ?? '');
   const [kind, setKind] = useState<AccountKind>(account?.kind ?? 'bank');
-  const [balance, setBalance] = useState(account ? moneyToInput(account.openingBalance) : '');
+  const { transactions } = useAppState();
+  // People think in what an account holds now, not in a starting point: the field is today's balance.
+  const current = account ? accountBalances([account], transactions)[0].balance : 0;
+  const [balance, setBalance] = useState(account ? moneyToInput(current) : '');
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const inUse = account ? store.accountInUse(account.id) : false;
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const draft = { name, kind, openingBalance: balance === '' || balance === '-' ? 0 : parseMoney(balance) };
+    const today = balance === '' || balance === '-' ? 0 : parseMoney(balance);
+    // Typed today's balance: the starting point is worked out so the account shows exactly that, whatever is recorded.
+    const draft = { name, kind, openingBalance: account ? openingForBalance(account.id, today, transactions) : today };
     const result = account ? store.updateAccount(account.id, draft) : store.addAccount(spaceId, draft);
     if (!result.ok) return setError(result.error);
     toast(account ? 'Account updated' : `${name.trim()} added`);
@@ -124,8 +129,12 @@ export function AccountEditor({ spaceId, currency, account, onClose }: AccountEd
             <Segmented label="Account type" value={kind} onChange={setKind} options={KIND_OPTIONS} className="flex w-full" />
           </div>
           <Field
-            label={`Starting balance (${currencySymbol(currency)})`}
-            hint="What it held before your first recorded transaction. Finken adds and subtracts everything you record after that."
+            label={`Balance today (${currencySymbol(currency)})`}
+            hint={
+              account
+                ? 'What this account holds right now. Type the real figure and Finken shows exactly that; your recorded transactions do not change.'
+                : 'What this account holds right now. Finken adds and subtracts everything you record from here.'
+            }
           >
             {(id) => (
               <Input
