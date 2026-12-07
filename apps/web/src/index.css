@@ -202,10 +202,10 @@
     transform: translate(0, 0) rotate(0deg) scale(1);
   }
   50% {
-    transform: translate(9%, -7%) rotate(28deg) scale(1.12);
+    transform: translate(14%, -11%) rotate(45deg) scale(1.2);
   }
   100% {
-    transform: translate(-8%, 6%) rotate(-20deg) scale(1.06);
+    transform: translate(-13%, 10%) rotate(-35deg) scale(1.1);
   }
 }
 
@@ -261,7 +261,7 @@
     background:
       radial-gradient(circle at 28% 32%, rgb(124 92 255 / 0.55), transparent 32%), radial-gradient(circle at 78% 22%, rgb(190 110 255 / 0.38), transparent 28%),
       radial-gradient(circle at 66% 78%, rgb(80 96 255 / 0.4), transparent 32%), radial-gradient(circle at 18% 82%, rgb(165 85 235 / 0.32), transparent 28%);
-    animation: hero-mesh 7s ease-in-out infinite alternate;
+    animation: hero-mesh 5s ease-in-out infinite alternate;
   }
   .card-hero::after {
     inset: 0;
