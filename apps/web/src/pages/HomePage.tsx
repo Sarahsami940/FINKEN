@@ -5,9 +5,10 @@ import { DEFAULT_SAFE_OPTIONS, safeToSpend } from '@finken/domain/health';
 import { accountBalances, sortByDateDesc, summarize } from '@finken/domain/money';
 import { budgetStatus } from '@finken/domain/planning';
 import { daysFrom, expectedEvents } from '@finken/domain/upcoming';
-import { ArrowDownLeft, ArrowUpRight, BriefcaseBusiness, ChevronRight, CircleCheck, PiggyBank, Plus } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, BriefcaseBusiness, ChevronRight, CircleCheck, PiggyBank, Plus, Users } from 'lucide-react';
 import { type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { useSharingNote } from '../app/sharing';
 import { UsageQuestion } from '../components/beta/Beta';
 import { useAddFlow } from '../components/money/AddFlow';
 import { ALERT_STYLE } from '../components/money/budgetStyle';
@@ -51,6 +52,8 @@ export function HomePage() {
   const { user } = useAppState();
   const { space, currency, transactions, categories, accounts, recurring, budgets, goals, goalEntries, people, obligations } = useSpaceData();
   const { openMenu, openDetail, canAdd } = useAddFlow();
+  // A shared Space says so, and who it is shared with or by.
+  const sharedNote = useSharingNote(space?.id);
   const now = today();
 
   const view = useMemo(() => {
@@ -119,6 +122,15 @@ export function HomePage() {
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink sm:text-[28px]">
           <SplitTitle text={`${greeting()}${user?.name ? `, ${user.name}` : ''}`} />
         </h1>
+        {sharedNote && (
+          <Link
+            to="/more/spaces"
+            className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-[13px] font-semibold text-accent-strong hover:bg-accent-soft/70"
+          >
+            <Users aria-hidden className="size-3.5" />
+            {sharedNote}
+          </Link>
+        )}
       </header>
 
       <div className="rise-group space-y-4">

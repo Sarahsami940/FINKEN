@@ -13,7 +13,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANTS: Record<Variant, string> = {
   // The one purple action: the same gradient in both themes (docs/DESIGN SPEC.md).
-  primary: 'btn-primary shadow-[0_6px_16px_-6px_rgb(78_55_174/0.4)]',
+  primary: 'btn-primary',
   secondary: 'bg-surface text-ink border border-line hover:border-accent/40 hover:bg-accent-soft',
   ghost: 'text-ink-2 hover:bg-sunken hover:text-ink',
   danger: 'bg-negative text-on-fill hover:bg-negative/90',

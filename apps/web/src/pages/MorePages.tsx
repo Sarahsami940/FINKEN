@@ -8,8 +8,9 @@ import { type FormEvent, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { MORE_SECTIONS } from '../app/nav';
 import { SpaceGlyph } from '../app/SpaceSwitcher';
+import { useSharingNote } from '../app/sharing';
 import { FeedbackButton } from '../components/beta/Beta';
-import { JoinSpaceCard, ROLE_NAME, SpacePeopleDialog } from '../components/sharing/SpacePeople';
+import { JoinSpaceCard, SpacePeopleDialog } from '../components/sharing/SpacePeople';
 import { Button, IconButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
@@ -257,7 +258,7 @@ export function SpacesPage() {
                       <h2 className="truncate text-base font-bold text-ink">{space.name}</h2>
                       {current && <Badge tone="accent">Current</Badge>}
                       {archived && <Badge>Archived</Badge>}
-                      {!owner && <Badge tone={role === 'viewer' ? 'warning' : 'neutral'}>Shared with you · {ROLE_NAME[role]}</Badge>}
+                      <SharingBadge spaceId={space.id} owner={owner} />
                     </div>
                     <p className="mt-0.5 text-[13px] text-ink-3">
                       {SPACE_TYPE_META[space.type].label} · {space.currency} · {count} {count === 1 ? 'transaction' : 'transactions'}
@@ -337,5 +338,17 @@ export function SpacesPage() {
         onCancel={() => setDeleting(null)}
       />
     </div>
+  );
+}
+
+/** How a Space is shared: by whom and with what role for the person it was shared with; with how many for its owner. */
+function SharingBadge({ spaceId, owner }: { spaceId: string; owner: boolean }) {
+  const note = useSharingNote(spaceId);
+  if (!note) return null;
+  return (
+    <Badge tone={owner ? 'accent' : 'neutral'}>
+      <Users aria-hidden className="mr-1 inline size-3 align-[-1px]" />
+      {note}
+    </Badge>
   );
 }

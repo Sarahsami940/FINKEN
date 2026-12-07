@@ -20,11 +20,12 @@
  * A failed connection is never a refusal: the outbox simply waits.
  */
 import { type ApiClient, ApiError } from './api';
-import type { CollectionName, Entity, SpaceRole, StorageAdapter, StorageEvent } from './storage';
+import type { CollectionName, Entity, SpaceRole, SpaceSharing, StorageAdapter, StorageEvent } from './storage';
 
 const LOCAL: ReadonlySet<CollectionName> = new Set(['users', 'credentials', 'meta', 'outbox']);
 const CURSOR_KEY = 'sync:cursor';
 const MEMBERS_KEY = 'sync:memberships';
+const SHARING_KEY = 'sync:sharing';
 /** Every collection whose records belong to one Space. */
 const IN_SPACE: CollectionName[] = ['accounts', 'categories', 'people', 'obligations', 'recurring', 'transactions', 'budgets', 'goals', 'goalEntries'];
 
@@ -296,10 +297,13 @@ export class SyncedStorage implements StorageAdapter {
     let cursor = Number(meta[0]?.value ?? 0);
     let changed = false;
     for (;;) {
-      const page = await this.api.request<{ changes: Change[]; cursor: number; more: boolean; memberships?: { spaceId: string; role: SpaceRole }[] }>(
-        'GET',
-        `/v1/changes?since=${cursor}`,
-      );
+      const page = await this.api.request<{
+        changes: Change[];
+        cursor: number;
+        more: boolean;
+        memberships?: { spaceId: string; role: SpaceRole }[];
+        sharing?: ({ spaceId: string } & SpaceSharing)[];
+      }>('GET', `/v1/changes?since=${cursor}`);
       const waiting = this.pendingIds();
       const byCollection = new Map<CollectionName, { put: Entity[]; remove: string[] }>();
       for (const { collection, record } of page.changes) {
@@ -318,9 +322,24 @@ export class SyncedStorage implements StorageAdapter {
       cursor = page.cursor;
       await this.cache.put('meta', { id: CURSOR_KEY, value: String(cursor) });
       if (page.memberships && (await this.updateMemberships(page.memberships))) changed = true;
+      if (page.sharing && (await this.updateSharing(page.sharing))) changed = true;
       if (!page.more) break;
     }
     if (changed) this.emit({ type: 'changed' });
+  }
+
+  /** Who shared each shared Space, and how many people are in it, as the server last said. */
+  async sharing(): Promise<Record<string, SpaceSharing>> {
+    const [saved] = await this.cache.getMany<Entity & { value: string }>('meta', [SHARING_KEY]);
+    return saved ? (JSON.parse(saved.value) as Record<string, SpaceSharing>) : {};
+  }
+
+  private async updateSharing(list: ({ spaceId: string } & SpaceSharing)[]): Promise<boolean> {
+    const next = JSON.stringify(Object.fromEntries(list.map(({ spaceId, owner, people }) => [spaceId, { owner, people }])));
+    const [saved] = await this.cache.getMany<Entity & { value: string }>('meta', [SHARING_KEY]);
+    if (saved?.value === next) return false;
+    await this.cache.put('meta', { id: SHARING_KEY, value: next });
+    return true;
   }
 
   /** The person's role in each Space, as the server last said. */

@@ -169,3 +169,45 @@ export async function membershipList(db: Db, userId: string): Promise<{ spaceId:
   const rows = await db.query<{ space_id: string; role: Role }>('select space_id, role from space_members where user_id = $1 order by space_id', [userId]);
   return rows.map((r) => ({ spaceId: r.space_id, role: r.role }));
 }
+
+/** For each Space with more than one person in it: who shared it and how many people are in it. Sent with the change feed. */
+export async function sharingList(db: Db, userId: string): Promise<{ spaceId: string; owner: string; people: number }[]> {
+  const rows = await db.query<{ space_id: string; owner: string | null; people: string }>(
+    `select m.space_id,
+            (select u.name from space_members o join users u on u.id = o.user_id where o.space_id = m.space_id and o.role = 'owner' limit 1) as owner,
+            (select count(*) from space_members a where a.space_id = m.space_id)::text as people
+     from space_members m where m.user_id = $1 order by m.space_id`,
+    [userId],
+  );
+  return rows.filter((r) => Number(r.people) > 1).map((r) => ({ spaceId: r.space_id, owner: r.owner?.trim() || 'The owner', people: Number(r.people) }));
+}
+
+/** Who owns a Space: the person who shared it. */
+export async function spaceOwners(db: Db, spaceId: string): Promise<string[]> {
+  return (await db.query<{ user_id: string }>(`select user_id from space_members where space_id = $1 and role = 'owner'`, [spaceId])).map((r) => r.user_id);
+}
+
+const CAN: Record<Role, string> = {
+  owner: 'can manage everything',
+  editor: 'can add and change records',
+  accountant: 'can review every record and report',
+  viewer: 'can see every record and report',
+};
+
+const nameOr = (name: string | null | undefined, fallback: string) => name?.trim() || fallback;
+
+/** For the owner, when someone joins their Space. */
+export function spaceJoinedPush(who: string | null | undefined, space: string, role: Role) {
+  const person = nameOr(who, 'Someone');
+  return { title: `${person} joined ${space}`, body: `They ${CAN[role]} in this Space.`, tag: 'space-joined', url: '/more/spaces' };
+}
+
+/** For someone already on Finken, when they are invited by email. One tap opens the invite. */
+export function spaceInvitedPush(from: string | null | undefined, space: string | undefined, role: 'editor' | 'accountant' | 'viewer', code: string) {
+  return {
+    title: `${nameOr(from, 'Someone')} shared ${space ?? 'a Space'} with you`,
+    body: `Tap to join. You ${CAN[role]}.`,
+    tag: 'space-invited',
+    url: `/more/spaces?join=${encodeURIComponent(code)}`,
+  };
+}

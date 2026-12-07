@@ -11,23 +11,53 @@ import type { Config } from './config';
 import type { Db } from './db';
 import { logMailer, type Mailer, smtpMailer, spaceInviteEmail } from './mail';
 import { Metrics } from './metrics';
-import { allowedEndpoint, PUSH_HOSTS, removeSubscription, Subscription, saveSubscription } from './push';
+import { allowedEndpoint, PUSH_HOSTS, pushToUsers, removeSubscription, type Sender, Subscription, saveSubscription, webPushSender } from './push';
 import { applyBatch, BatchError, changesSince, constraintMessage, getRecords, listRecords } from './records';
 import { type Limit, overLimit, RateLimiter, replySerializer, requestSerializer, routeOf, securityHeaders } from './security';
-import { cancelInvite, changeRole, createInvite, INVITE_DAYS, joinSpace, listInvites, listMembers, membershipList, removeMember, SharingError } from './sharing';
+import {
+  cancelInvite,
+  changeRole,
+  createInvite,
+  INVITE_DAYS,
+  joinSpace,
+  listInvites,
+  listMembers,
+  membershipList,
+  removeMember,
+  SharingError,
+  sharingList,
+  spaceInvitedPush,
+  spaceJoinedPush,
+  spaceOwners,
+} from './sharing';
 import { SignInError, SignInService } from './signIn';
 
 export interface AppDeps {
   db: Db;
   config: Pick<Config, 'NODE_ENV' | 'LOG_LEVEL' | 'AUTH_MODE'> &
     Partial<Pick<Config, 'AUTH_SECRET' | 'APP_URL' | 'SMTP_URL' | 'MAIL_FROM' | 'PLANS'>> &
-    Partial<Pick<Config, 'AUTH_ISSUER' | 'AUTH_AUDIENCE' | 'AUTH_JWKS_URL' | 'AUTH_DEV_SECRET' | 'RATE_LIMIT_PER_MINUTE' | 'METRICS_TOKEN' | 'VAPID_PUBLIC_KEY'>> & {
+    Partial<
+      Pick<
+        Config,
+        | 'AUTH_ISSUER'
+        | 'AUTH_AUDIENCE'
+        | 'AUTH_JWKS_URL'
+        | 'AUTH_DEV_SECRET'
+        | 'RATE_LIMIT_PER_MINUTE'
+        | 'METRICS_TOKEN'
+        | 'VAPID_PUBLIC_KEY'
+        | 'VAPID_PRIVATE_KEY'
+        | 'VAPID_SUBJECT'
+      >
+    > & {
       BETA_ACCESS?: BetaAccess;
     };
   /** Where sign-in emails go (tests read them). Built from SMTP_URL when not given. */
   mailer?: Mailer;
   /** Push services devices may register (tests add a local one). */
   pushHosts?: RegExp[];
+  /** Sends push messages (tests read them). Built from the VAPID keys when not given; none without them. */
+  push?: Sender;
   /** Replaces the token check built from config (tests). */
   verify?: Verifier;
   /** Replaces the request budgets (tests). */
@@ -137,7 +167,12 @@ function cookieValue(header: string | undefined, name: string): string | null {
 
 const DevIdentity = z.object({ subject: z.string().min(1).max(200), email: z.email().optional(), name: z.string().max(80).optional() });
 
-export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts = PUSH_HOSTS, mailer }: AppDeps) {
+export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts = PUSH_HOSTS, mailer, push }: AppDeps) {
+  const sender: Sender | null =
+    push ??
+    (config.VAPID_PUBLIC_KEY && config.VAPID_PRIVATE_KEY && config.VAPID_SUBJECT
+      ? webPushSender({ publicKey: config.VAPID_PUBLIC_KEY, privateKey: config.VAPID_PRIVATE_KEY, subject: config.VAPID_SUBJECT })
+      : null);
   const logger: FastifyServerOptions['logger'] =
     config.NODE_ENV === 'test' && !logStream
       ? false
@@ -571,7 +606,7 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
       const since = Number(req.query.since ?? 0);
       const page = await changesSince(db, req.user, Number.isSafeInteger(since) && since >= 0 ? since : 0);
       // Which Spaces this person is in, and as what: devices remove Spaces they have left.
-      return { ...page, memberships: await membershipList(db, req.user.id) };
+      return { ...page, memberships: await membershipList(db, req.user.id), sharing: await sharingList(db, req.user.id) };
     });
 
     // ── Sharing a Space ──────────────────────────────────────────────────────
@@ -603,6 +638,15 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
       const invite = await createInvite(db, req.params.spaceId, req.user.id, role);
       if (!email) return reply.code(201).send(invite);
       const [space] = await db.query<{ name: string }>('select name from spaces where id = $1', [req.params.spaceId]);
+      // Someone already on Finken also hears about it on their phone, and one tap opens the invite.
+      if (sender) {
+        const invited = await db.query<{ id: string }>('select id from users where lower(email) = lower($1) and id <> $2', [email.trim(), req.user.id]);
+        if (invited.length) {
+          void pushToUsers(db, sender, [invited[0].id], spaceInvitedPush(req.user.name, space?.name, role, invite.code)).catch((err) =>
+            req.log.warn({ err: (err as Error).message }, 'could not send a Space invite push'),
+          );
+        }
+      }
       const message = spaceInviteEmail(email.trim().toLowerCase(), {
         from: req.user.name?.trim() || 'Someone',
         space: space?.name ?? 'a Space',
@@ -632,7 +676,19 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
       const { code } = SpaceCode.parse(req.body ?? {});
       if (limited('spaceJoin', req.user.id, reply)) return reply;
       const joined = await joinSpace(db, req.user.id, code);
-      if (!joined.already) req.log.info({ user: req.user.id, space: joined.spaceId, role: joined.role }, 'joined a space');
+      if (!joined.already) {
+        req.log.info({ user: req.user.id, space: joined.spaceId, role: joined.role }, 'joined a space');
+        // The owner hears that someone has joined.
+        if (sender) {
+          const sharer = await spaceOwners(db, joined.spaceId);
+          void pushToUsers(
+            db,
+            sender,
+            sharer.filter((id) => id !== req.user.id),
+            spaceJoinedPush(req.user.name, joined.name, joined.role),
+          ).catch((err) => req.log.warn({ err: (err as Error).message }, 'could not send a Space joined push'));
+        }
+      }
       return joined;
     });
   });

@@ -3,9 +3,10 @@ import { ArrowDownToLine, Bell, BellOff, Download, LogOut, MonitorSmartphone, Re
 import { type FormEvent, useEffect, useState } from 'react';
 import { FeedbackButton, USAGE_EXPLAINED, useUsageChoice } from '../components/beta/Beta';
 import { SecurityCard } from '../components/beta/SecurityCard';
+import { TimeZonePicker } from '../components/TimeZonePicker';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
-import { Field, Input, Select } from '../components/ui/Field';
+import { Field, Input } from '../components/ui/Field';
 import { Badge, PageHeader, Segmented } from '../components/ui/Misc';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
@@ -326,20 +327,16 @@ export function SettingsPage() {
           </form>
           <Field label="Time zone" hint={`Decides what "today" and "this month" mean. It is ${formatTime(zone)} there now.`} className="mt-4">
             {(id) => (
-              <Select
+              <TimeZonePicker
                 id={id}
                 value={zone}
-                onChange={(e) => {
-                  store.updateUser({ timeZone: e.target.value });
+                options={timeZoneOptions(zone)}
+                deviceZone={deviceTimeZone()}
+                onChange={(next) => {
+                  store.updateUser({ timeZone: next });
                   toast('Time zone saved');
                 }}
-              >
-                {timeZoneOptions(zone).map((z) => (
-                  <option key={z} value={z}>
-                    {z.replace(/_/g, ' ')}
-                  </option>
-                ))}
-              </Select>
+              />
             )}
           </Field>
         </Card>

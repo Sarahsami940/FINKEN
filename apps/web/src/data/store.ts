@@ -46,7 +46,7 @@ import type {
 } from '@finken/domain/types';
 import { account } from './account';
 import { AuthError, type AuthService, GUEST_ID, LocalAuthService, type RegistrationInput } from './auth';
-import { AuditedStorage, type CollectionName, createStorage, type Entity, type SpaceRole, type StorageAdapter } from './storage';
+import { AuditedStorage, type CollectionName, createStorage, type Entity, type SpaceRole, type SpaceSharing, type StorageAdapter } from './storage';
 
 export interface AppState {
   ready: boolean;
@@ -59,6 +59,8 @@ export interface AppState {
   spaces: Space[];
   /** With an account: the user's role in each Space. Spaces missing here are theirs (owner). */
   roles: Record<ID, SpaceRole>;
+  /** With an account: who shared each shared Space, and how many people are in it. */
+  sharing: Record<ID, SpaceSharing>;
   accounts: Account[];
   categories: Category[];
   transactions: Transaction[];
@@ -91,6 +93,7 @@ const INITIAL: AppState = {
   user: null,
   spaces: [],
   roles: {},
+  sharing: {},
   accounts: [],
   categories: [],
   transactions: [],
@@ -152,6 +155,7 @@ export class AppStore {
   private meta = new Map<string, string>();
   /** With an account: roles from the server (null before the first sync). */
   private roles: Record<ID, SpaceRole> | null = null;
+  private sharing: Record<ID, SpaceSharing> = {};
 
   /** Pass a storage adapter to run against something other than this browser's IndexedDB (tests do). */
   /**
@@ -233,6 +237,7 @@ export class AppStore {
       ]);
       this.meta = new Map(meta.map((m) => [m.id, m.value]));
       this.roles = (await this.storage.memberships?.()) ?? null;
+      this.sharing = (await this.storage.sharing?.()) ?? {};
 
       // Spaces saved before accounts existed have no owner: they were the guest's.
       const orphans = spaces.filter((s) => !s.ownerId);
@@ -281,6 +286,7 @@ export class AppStore {
         this.storage.getAll<GoalEntry>('goalEntries'),
       ]);
       this.roles = (await this.storage.memberships?.()) ?? null;
+      this.sharing = (await this.storage.sharing?.()) ?? {};
       const active = this.state.activeSpaceId;
       this.otherSpaces = spaces;
       this.state = { ...this.state, spaces: [] };
@@ -308,7 +314,7 @@ export class AppStore {
     const saved = user ? this.meta.get(activeSpaceKey(user.id)) : undefined;
     const active = owned.find((s) => s.id === saved && s.status === 'active') ?? owned.find((s) => s.status === 'active');
     const tipsSeen = user ? readTips(this.meta.get(tipsKey(user.id))) : [];
-    this.set({ user, spaces: owned, roles: this.roles ?? {}, activeSpaceId: active?.id ?? null, tipsSeen });
+    this.set({ user, spaces: owned, roles: this.roles ?? {}, sharing: this.sharing, activeSpaceId: active?.id ?? null, tipsSeen });
   }
 
   private startSession(user: User) {

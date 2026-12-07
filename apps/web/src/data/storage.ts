@@ -48,6 +48,8 @@ export interface StorageAdapter {
    * holds is then one they belong to, whoever owns it.
    */
   memberships?(): Promise<Record<string, SpaceRole> | null>;
+  /** With an account: who shared each shared Space, and how many people are in it. */
+  sharing?(): Promise<Record<string, SpaceSharing>>;
   /** Storages that sync with a server report changes the store did not make. */
   subscribe?(listener: (event: StorageEvent) => void): () => void;
   getAll<T extends Entity>(collection: CollectionName): Promise<T[]>;
@@ -321,4 +323,12 @@ export class AuditedStorage implements StorageAdapter {
   clearAll(): Promise<void> {
     return this.serial(() => this.inner.clearAll());
   }
+}
+
+/** A Space with more than one person in it, as the server last said. */
+export interface SpaceSharing {
+  /** The name of the person who shared it (its owner). */
+  owner: string;
+  /** Everyone in it, the owner included. */
+  people: number;
 }

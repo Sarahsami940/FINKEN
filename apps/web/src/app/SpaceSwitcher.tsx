@@ -8,6 +8,7 @@ import { iconFor } from '../components/ui/icons';
 import { useToast } from '../components/ui/Toast';
 import { useAppState } from '../data/hooks';
 import { store } from '../data/store';
+import { useSharingNote } from './sharing';
 
 export function SpaceGlyph({ space, size = 'md' }: { space: Pick<Space, 'icon'>; size?: 'sm' | 'md' }) {
   const Icon = iconFor(space.icon);
@@ -28,6 +29,7 @@ export function SpaceSwitcher({ variant }: SpaceSwitcherProps) {
   const navigate = useNavigate();
   const toast = useToast();
   const active = spaces.find((s) => s.id === activeSpaceId);
+  const activeNote = useSharingNote(active?.id);
   const available = spaces.filter((s) => s.status === 'active');
   // With one Space there is nothing to switch to: Manage > Spaces is where a second one is made.
   if (!active || available.length < 2) return null;
@@ -47,7 +49,7 @@ export function SpaceSwitcher({ variant }: SpaceSwitcherProps) {
             <SpaceGlyph space={active} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-bold text-ink">{active.name}</span>
-              <span className="block truncate text-xs text-ink-3">{SPACE_TYPE_META[active.type].label} Space</span>
+              <span className="block truncate text-xs text-ink-3">{activeNote ?? `${SPACE_TYPE_META[active.type].label} Space`}</span>
             </span>
             <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-ink-3" />
           </button>
@@ -82,7 +84,7 @@ export function SpaceSwitcher({ variant }: SpaceSwitcherProps) {
                 toast(`Switched to ${space.name}`);
               }}
             >
-              {space.name}
+              <SpaceItemName id={space.id} name={space.name} />
             </DropdownItem>
           ))}
           <div className="my-1.5 border-t border-line" />
@@ -98,5 +100,16 @@ export function SpaceSwitcher({ variant }: SpaceSwitcherProps) {
         </>
       )}
     </Dropdown>
+  );
+}
+
+/** A Space in the menu, with how it is shared underneath when it is. */
+function SpaceItemName({ id, name }: { id: string; name: string }) {
+  const note = useSharingNote(id);
+  return (
+    <span className="min-w-0">
+      <span className="block truncate">{name}</span>
+      {note && <span className="block truncate text-xs font-normal text-ink-3">{note}</span>}
+    </span>
   );
 }

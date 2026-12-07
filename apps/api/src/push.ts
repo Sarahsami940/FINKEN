@@ -77,6 +77,63 @@ export function webPushSender(vapid: { publicKey: string; privateKey: string; su
   };
 }
 
+export interface PushResult {
+  sent: number;
+  devicesForgotten: number;
+  failures: number;
+}
+
+/** A message for someone shown on their lock screen: kept short, and opening Finken at `url`. */
+export interface PushMessage {
+  title: string;
+  body: string;
+  tag: string;
+  url: string;
+}
+
+/**
+ * Sends one message to each of a person's devices. A device the push service
+ * says is gone is forgotten; one that keeps failing is forgotten after five tries.
+ */
+export async function pushToUser(db: Db, send: Sender, userId: string, payload: string): Promise<PushResult> {
+  const result: PushResult = { sent: 0, devicesForgotten: 0, failures: 0 };
+  const devices = await db.query<{ id: string; endpoint: string; p256dh: string; auth: string }>(
+    'select id::text, endpoint, p256dh, auth from push_subscriptions where user_id = $1',
+    [userId],
+  );
+  for (const d of devices) {
+    let status = 0;
+    try {
+      status = (await send({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, payload)).statusCode;
+    } catch {
+      status = 0;
+    }
+    if (status >= 200 && status < 300) {
+      result.sent++;
+      await db.query('update push_subscriptions set failures = 0 where id = $1', [d.id]);
+    } else if (status === 404 || status === 410) {
+      // The browser unsubscribed, or the person removed it.
+      result.devicesForgotten++;
+      await db.query('delete from push_subscriptions where id = $1', [d.id]);
+    } else {
+      result.failures++;
+      const [row] = await db.query<{ failures: number }>('update push_subscriptions set failures = failures + 1 where id = $1 returning failures', [d.id]);
+      if (row && row.failures >= MAX_FAILURES) {
+        result.devicesForgotten++;
+        await db.query('delete from push_subscriptions where id = $1', [d.id]);
+      }
+    }
+  }
+  return result;
+}
+
+/** Sends a message to several people; returns how many devices received it. */
+export async function pushToUsers(db: Db, send: Sender, userIds: string[], message: PushMessage): Promise<number> {
+  let sent = 0;
+  for (const id of new Set(userIds)) sent += (await pushToUser(db, send, id, JSON.stringify(message))).sent;
+  return sent;
+}
+
 export interface ReminderRun {
   people: number;
   sent: number;
@@ -108,33 +165,10 @@ export async function sendReminders(db: Db, send: Sender, now: Date = new Date()
     if (!reminder) continue;
     run.people++;
     const payload = JSON.stringify({ title: reminder.title, body: reminder.body, tag: reminder.tag, url: reminder.url });
-    const devices = await db.query<{ id: string; endpoint: string; p256dh: string; auth: string }>(
-      'select id::text, endpoint, p256dh, auth from push_subscriptions where user_id = $1',
-      [person.id],
-    );
-    for (const d of devices) {
-      let status = 0;
-      try {
-        status = (await send({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, payload)).statusCode;
-      } catch {
-        status = 0;
-      }
-      if (status >= 200 && status < 300) {
-        run.sent++;
-        await db.query('update push_subscriptions set failures = 0 where id = $1', [d.id]);
-      } else if (status === 404 || status === 410) {
-        // The browser unsubscribed, or the person removed it.
-        run.devicesForgotten++;
-        await db.query('delete from push_subscriptions where id = $1', [d.id]);
-      } else {
-        run.failures++;
-        const [row] = await db.query<{ failures: number }>('update push_subscriptions set failures = failures + 1 where id = $1 returning failures', [d.id]);
-        if (row && row.failures >= MAX_FAILURES) {
-          run.devicesForgotten++;
-          await db.query('delete from push_subscriptions where id = $1', [d.id]);
-        }
-      }
-    }
+    const sent = await pushToUser(db, send, person.id, payload);
+    run.sent += sent.sent;
+    run.devicesForgotten += sent.devicesForgotten;
+    run.failures += sent.failures;
     // Sent (to at least one device) or not, today's reminder has been dealt with.
     await db.query('update users set last_reminder_on = $2, last_reminder_digest = $3 where id = $1', [person.id, date, reminder.digest]);
   }

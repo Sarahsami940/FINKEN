@@ -273,13 +273,13 @@
     position: relative;
   }
 
-  /* The primary action: a purple pill, darker at the bottom. */
+  /* The primary action: solid purple, flat (no gradient or shadow); a shade darker on hover. */
   .btn-primary {
     color: #fff;
-    background-image: linear-gradient(180deg, var(--color-brand-700), var(--color-brand-950));
+    background-color: var(--color-brand-700);
   }
   .btn-primary:hover {
-    background-image: linear-gradient(180deg, var(--color-brand-600), var(--color-brand-800));
+    background-color: var(--color-brand-800);
   }
 
   /* A row of tabs or chips that scrolls sideways on narrow screens, with no scrollbar (docs/DESIGN SPEC.md, tabs). */
@@ -304,8 +304,7 @@
     box-shadow: none;
   }
   .tab-pill {
-    background-image: linear-gradient(180deg, var(--color-brand-600), var(--color-brand-800));
-    box-shadow: 0 2px 8px -2px rgb(76 43 196 / 0.5);
+    background-color: var(--color-brand-700);
   }
 
   /* A category's icon tile: a soft wash of its own colour, which suits both themes. */
