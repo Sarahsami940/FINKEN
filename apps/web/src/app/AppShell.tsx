@@ -51,7 +51,7 @@ function Sidebar() {
         <button
           type="button"
           onClick={openMenu}
-          className="mt-4 [@media(max-height:760px)]:mt-3 flex h-11 [@media(max-height:760px)]:h-9 items-center justify-center gap-2 press btn-primary rounded-full text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgb(76_43_196/0.55)] transition-[background-color,transform] active:scale-[0.98]"
+          className="mt-4 [@media(max-height:760px)]:mt-3 flex h-11 [@media(max-height:760px)]:h-9 items-center justify-center gap-2 press btn-primary rounded-full text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgb(78_55_174/0.4)] transition-[background-color,transform] active:scale-[0.98]"
         >
           <Plus aria-hidden className="size-[18px]" strokeWidth={2.5} />
           Add
@@ -180,7 +180,7 @@ function BottomNav() {
           type="button"
           aria-label="Add"
           onClick={openMenu}
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center press btn-primary rounded-full text-white shadow-[0_10px_24px_-8px_rgb(76_43_196/0.7)] lg:hidden"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center press btn-primary rounded-full text-white shadow-[0_10px_24px_-8px_rgb(78_55_174/0.45)] lg:hidden"
         >
           <Plus aria-hidden className="size-6" strokeWidth={2.5} />
         </button>

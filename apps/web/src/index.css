@@ -21,18 +21,18 @@
   --font-wordmark: "Quicksand", "Plus Jakarta Sans Variable", ui-sans-serif, sans-serif;
 
   /* Brand purple: the same in both themes (the primary button, the featured card). */
-  --color-brand-950: #1e0f4a;
-  --color-brand-800: #33198a;
-  --color-brand-700: #4c2bc4;
-  --color-brand-600: #6240e0;
-  --color-brand-400: #9b83f5;
+  --color-brand-950: #211a46;
+  --color-brand-800: #372a7f;
+  --color-brand-700: #4e37ae;
+  --color-brand-600: #634fca;
+  --color-brand-400: #9c8ee4;
 
   /* Theme roles. */
   --color-page: #ffffff;
   --color-canvas: #fafafc;
   --color-surface: rgb(255 255 255 / 0.82);
   --color-surface-strong: rgb(255 255 255 / 0.92);
-  --color-sunken: #f2f0f8;
+  --color-sunken: #f3f2f7;
   --color-line: #e6e3ef;
   --color-line-strong: #cfcadd;
   --color-glass-edge: rgb(214 208 232 / 0.8);
@@ -43,9 +43,9 @@
   /* Text on any solid fill (purple, green, red, ink): white in light, near-black in dark. */
   --color-on-fill: #ffffff;
 
-  --color-accent: #5530d0;
-  --color-accent-strong: #3d1f9e;
-  --color-accent-soft: #eee9fd;
+  --color-accent: #5739bd;
+  --color-accent-strong: #3e288c;
+  --color-accent-soft: #f0eef8;
 
   --color-positive: #1c7347;
   --color-positive-soft: #e2f3e9;
@@ -123,9 +123,9 @@
   --color-ink-3: #a29cba;
   --color-on-fill: #120e1d;
 
-  --color-accent: #b09bff;
-  --color-accent-strong: #cdbfff;
-  --color-accent-soft: #2a2050;
+  --color-accent: #ad9fec;
+  --color-accent-strong: #cdc3f5;
+  --color-accent-soft: #272143;
 
   --color-positive: #4fbf82;
   --color-positive-soft: #173324;
@@ -160,10 +160,10 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: radial-gradient(60rem 40rem at 0% 0%, rgb(124 92 255 / 0.12), transparent 60%), radial-gradient(50rem 36rem at 100% 100%, rgb(196 120 255 / 0.1), transparent 60%);
+    background: radial-gradient(60rem 40rem at 0% 0%, rgb(124 92 255 / 0.07), transparent 60%), radial-gradient(50rem 36rem at 100% 100%, rgb(196 120 255 / 0.06), transparent 60%);
   }
   :root.dark body::before {
-    background: radial-gradient(60rem 40rem at 0% 0%, rgb(98 64 224 / 0.28), transparent 60%), radial-gradient(50rem 36rem at 100% 100%, rgb(150 70 220 / 0.18), transparent 60%);
+    background: radial-gradient(60rem 40rem at 0% 0%, rgb(98 64 224 / 0.18), transparent 60%), radial-gradient(50rem 36rem at 100% 100%, rgb(150 70 220 / 0.11), transparent 60%);
   }
   h1,
   h2 {
@@ -231,29 +231,29 @@
     color: #fff;
     background: linear-gradient(135deg, var(--color-brand-700), var(--color-brand-950));
     box-shadow:
-      0 18px 40px -16px rgb(76 43 196 / 0.6),
+      0 18px 40px -16px rgb(76 43 196 / 0.4),
       inset 0 1px 0 rgb(255 255 255 / 0.12);
   }
+  /* Fine concentric rings from the top right corner, fading out across the card; a soft glow beneath them. */
   .card-hero::before,
   .card-hero::after {
     content: "";
     position: absolute;
-    border-radius: 9999px;
     pointer-events: none;
-    border: 1px solid rgb(255 255 255 / 0.12);
   }
   .card-hero::before {
-    width: 22rem;
-    height: 22rem;
-    right: -9rem;
-    top: -11rem;
-    background: radial-gradient(circle, rgb(155 131 245 / 0.35), transparent 65%);
+    width: 30rem;
+    height: 30rem;
+    right: -15rem;
+    top: -15rem;
+    border-radius: 9999px;
+    background: radial-gradient(circle, rgb(155 131 245 / 0.3), transparent 60%);
   }
   .card-hero::after {
-    width: 14rem;
-    height: 14rem;
-    right: -4rem;
-    top: -6rem;
+    inset: 0;
+    background: repeating-radial-gradient(circle at 100% 0%, transparent 0 9px, rgb(255 255 255 / 0.13) 9px 10px);
+    -webkit-mask-image: radial-gradient(circle at 100% 0%, #000 0, #000 30%, transparent 75%);
+    mask-image: radial-gradient(circle at 100% 0%, #000 0, #000 30%, transparent 75%);
   }
   .card-hero > * {
     position: relative;

@@ -8,7 +8,7 @@
   "display": "standalone",
   "orientation": "any",
   "background_color": "#FFFFFF",
-  "theme_color": "#5530D0",
+  "theme_color": "#FFFFFF",
   "lang": "en",
   "categories": ["finance", "productivity"],
   "icons": [
@@ -19,6 +19,6 @@
   ],
   "shortcuts": [
     { "name": "Transactions", "url": "/transactions", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Coming up", "url": "/money/upcoming", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Coming up", "url": "/plan/bills", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

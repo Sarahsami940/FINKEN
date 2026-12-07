@@ -135,7 +135,7 @@ export function HomePage() {
             </span>
           </Link>
           <p className="mt-1 text-[13px] leading-relaxed text-white/60">After bills, repayments, budgets and savings. Expected income isn't counted.</p>
-          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/15 pt-3">
+          <div className="mt-5 grid grid-cols-2 gap-3">
             <Link to="/money" className="block rounded-control hover:bg-white/5">
               <span className="block text-xs font-semibold text-white/60">
                 You have · {view.accountCount} {view.accountCount === 1 ? 'account' : 'accounts'}
