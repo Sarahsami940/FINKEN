@@ -33,7 +33,7 @@ function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () 
     <div className="grid min-h-dvh lg:grid-cols-2">
       <div className="flex flex-col px-6 py-6 sm:px-10 lg:px-16 lg:py-10">
         <Wordmark />
-        <div className="flex flex-1 flex-col justify-center py-12">
+        <div className="flex flex-1 flex-col justify-center py-10 lg:py-12">
           <h1 className="max-w-md text-[40px] font-extrabold leading-[1.05] tracking-tight text-ink sm:text-[56px]">Your Money, Made Simple.</h1>
           <p className="mt-5 max-w-md text-[17px] leading-relaxed text-ink-2">
             Finken keeps your income, spending and upcoming payments in one calm place — for yourself, your family or your business — and helps you see what to do next.
@@ -58,18 +58,19 @@ function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () 
         </div>
       </div>
 
-      <div className="hidden p-4 lg:block">
-        <div className="card-hero flex h-full flex-col justify-center rounded-[2rem] px-14">
+      {/* Beside the welcome on wide screens; below it on phones. */}
+      <div className="px-4 pb-6 lg:p-4">
+        <div className="card-hero flex h-full flex-col justify-center rounded-[1.75rem] px-6 py-8 sm:px-10 lg:rounded-[2rem] lg:px-14 lg:py-0">
           <p className="text-sm font-semibold text-white/60">Finken helps you answer</p>
-          <ul className="mt-6 space-y-5">
+          <ul className="mt-5 space-y-3.5 lg:mt-6 lg:space-y-5">
             {QUESTIONS.map((question, i) => (
               <li key={question} className="flex items-baseline gap-5">
                 <span className="money w-5 text-sm font-semibold text-white/40">{i + 1}</span>
-                <span className="text-[28px] font-bold leading-tight tracking-tight">{question}</span>
+                <span className="text-[21px] font-bold leading-tight tracking-tight sm:text-[24px] lg:text-[28px]">{question}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-10 max-w-sm text-[15px] leading-relaxed text-white/60">Simple on the surface. Intelligent underneath.</p>
+          <p className="mt-7 max-w-sm text-[15px] leading-relaxed text-white/60 lg:mt-10">Simple on the surface. Intelligent underneath.</p>
         </div>
       </div>
     </div>
