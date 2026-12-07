@@ -13,12 +13,11 @@ import { transactionsLink } from '@finken/domain/dashboard';
 import { formatDay, formatMonth, formatMonthYear, monthRange, today } from '@finken/domain/dates';
 import { formatMoney, formatPercent } from '@finken/domain/format';
 import { DEFAULT_SAFE_OPTIONS, HEALTH_LABEL, type HealthLevel, healthChange, moneyHealth, type PlanningInput, type SafeToSpendOptions, safeToSpend } from '@finken/domain/health';
-import { buildInsights, INSIGHT_SECTIONS, type Insight, type InsightSection } from '@finken/domain/insights';
 import { inPeriod, spendingByCategory, spendingByType, summarize } from '@finken/domain/money';
 import { colorOf } from '@finken/domain/palette';
 import { frequencyLabel } from '@finken/domain/planning';
 import type { Category, Transaction } from '@finken/domain/types';
-import { ArrowRight, Info, Lightbulb, ShieldCheck, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
+import { ChevronDown, Info, ShieldCheck, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { DonutChart } from '../components/charts/DonutChart';
@@ -32,32 +31,26 @@ import { Input, Select } from '../components/ui/Field';
 import { Badge, EmptyState, PageHeader, ProgressBar, Segmented } from '../components/ui/Misc';
 import { useAppState, useSpaceData } from '../data/hooks';
 
-/** Which part of Insights to show: each is its own tab in the Insights hub. */
-export type InsightsView = 'overview' | 'analytics' | 'feed';
-
-const TONE: Record<Insight['tone'], string> = {
-  neutral: 'bg-accent-soft text-accent-strong',
-  positive: 'bg-positive-soft text-positive',
-  attention: 'bg-warning-soft text-warning',
-};
-
-export function InsightsPage({ view }: { view: InsightsView }) {
+export function InsightsPage() {
   const { space } = useSpaceData();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
 
-  // Old links (?tab=analytics, ?tab=feed) go to their tab.
-  const legacy = params.get('tab');
-  if (legacy === 'analytics') return <Navigate to="/insights/analytics" replace />;
-  if (legacy === 'feed') return <Navigate to="/insights/noticed" replace />;
+  // Old links (?tab=analytics, ?tab=feed): everything is on Overview now; what Finken noticed is at the top of the app.
+  if (params.has('tab')) {
+    const next = new URLSearchParams(params);
+    next.delete('tab');
+    return <Navigate to={`/insights/overview${next.size ? `?${next}` : ''}`} replace />;
+  }
 
   if (!space) return null;
   return (
     <div>
       <PageHeader title="Insights" subtitle={`What ${space.name}'s records are showing, and what to do next`} />
-      {view === 'overview' && <Overview onFeed={() => navigate('/insights/noticed')} />}
-      {view === 'analytics' && <Analytics />}
-      {view === 'feed' && <Feed />}
+      {/* One page: today's position first, then the charts, with one set of filters. */}
+      <Overview />
+      <div className="mt-8">
+        <Analytics />
+      </div>
     </div>
   );
 }
@@ -73,64 +66,14 @@ function usePlanning(): { input: PlanningInput; currency: string } {
   return { input, currency };
 }
 
-function useInsights(): Insight[] {
-  const { currency, transactions, categories, recurring, budgets, obligations, people, accounts, goals, goalEntries } = useSpaceData();
-  const now = today();
-  return useMemo(
-    () => buildInsights({ transactions, categories, recurring, budgets, obligations, people, accounts, goals, goalEntries, currency, anchor: now }),
-    [transactions, categories, recurring, budgets, obligations, people, accounts, goals, goalEntries, currency, now],
-  );
-}
-
-function Overview({ onFeed }: { onFeed: () => void }) {
-  const insights = useInsights();
+function Overview() {
   return (
     <div className="grid gap-4 xl:grid-cols-5">
       <div className="min-w-0 xl:col-span-3">
         <SafeToSpendCard />
       </div>
-      <div className="min-w-0 space-y-4 xl:col-span-2">
+      <div className="min-w-0 xl:col-span-2">
         <MoneyHealthCard />
-        <Card>
-          <CardHeader
-            title="Finken noticed"
-            subtitle={insights.length > 0 ? `${insights.length} ${insights.length === 1 ? 'thing' : 'things'} worth a look` : 'Based only on what you have recorded'}
-            action={
-              insights.length > 3 ? (
-                <button type="button" onClick={onFeed} className="inline-flex items-center gap-1 text-[13px] font-bold text-accent hover:text-accent-strong">
-                  See all <ArrowRight aria-hidden className="size-3.5" />
-                </button>
-              ) : undefined
-            }
-          />
-          {insights.length === 0 ? (
-            <EmptyState
-              icon={Lightbulb}
-              title="Nothing to point out yet"
-              message="Finken needs a little more history in this Space before it can spot patterns."
-              className="py-6"
-            />
-          ) : (
-            <ul className="space-y-4">
-              {insights.slice(0, 3).map((insight) => (
-                <li key={insight.id} className="flex gap-3.5">
-                  <span aria-hidden className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', TONE[insight.tone])}>
-                    <Lightbulb className="size-[18px]" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink">{insight.title}</p>
-                    <p className="mt-0.5 text-[13px] leading-relaxed text-ink-2">{insight.detail}</p>
-                    {insight.action && (
-                      <div className="mt-1.5">
-                        <TextLink to={insight.action.to}>{insight.action.label}</TextLink>
-                      </div>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
       </div>
     </div>
   );
@@ -167,41 +110,46 @@ function SafeToSpendCard() {
         </div>
       </div>
 
-      <h3 className="mt-6 text-sm font-bold text-ink">How this is worked out</h3>
-      <ul className="mt-2 divide-y divide-line border-y border-line">
-        {safe.lines.map((line) => {
-          const adds = line.key === 'available';
-          return (
-            <li key={line.key} className={cn('flex gap-3 py-3', !line.included && 'opacity-55')}>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2">
-                  {line.optional ? (
-                    <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
-                      <input
-                        type="checkbox"
-                        checked={line.included}
-                        onChange={(e) => setOptions((o) => ({ ...o, [line.optional!]: e.target.checked }))}
-                        className="size-4 accent-[var(--color-accent)]"
-                      />
-                      {line.label}
-                    </label>
-                  ) : (
-                    <span className="text-sm font-semibold text-ink">{line.label}</span>
-                  )}
+      <details className="group mt-6">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-bold text-ink [&::-webkit-details-marker]:hidden">
+          How this is worked out
+          <ChevronDown aria-hidden className="size-4 text-ink-3 transition-transform group-open:rotate-180" />
+        </summary>
+        <ul className="mt-2 divide-y divide-line border-y border-line">
+          {safe.lines.map((line) => {
+            const adds = line.key === 'available';
+            return (
+              <li key={line.key} className={cn('flex gap-3 py-3', !line.included && 'opacity-55')}>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    {line.optional ? (
+                      <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
+                        <input
+                          type="checkbox"
+                          checked={line.included}
+                          onChange={(e) => setOptions((o) => ({ ...o, [line.optional!]: e.target.checked }))}
+                          className="size-4 accent-[var(--color-accent)]"
+                        />
+                        {line.label}
+                      </label>
+                    ) : (
+                      <span className="text-sm font-semibold text-ink">{line.label}</span>
+                    )}
+                  </span>
+                  <span className={cn('mt-0.5 block text-xs leading-relaxed text-ink-3', line.optional && 'pl-6')}>{line.explanation}</span>
                 </span>
-                <span className={cn('mt-0.5 block text-xs leading-relaxed text-ink-3', line.optional && 'pl-6')}>{line.explanation}</span>
-              </span>
-              <span className={cn('money shrink-0 text-sm font-bold', adds ? 'text-ink' : line.included && line.amount > 0 ? 'text-negative' : 'text-ink-3')}>
-                {adds ? money(line.amount) : `−${money(line.amount)}`}
-              </span>
-            </li>
-          );
-        })}
-        <li className="flex items-center justify-between gap-3 py-3">
-          <span className="text-sm font-bold text-ink">Estimated safe to spend</span>
-          <span className={cn('money text-base font-extrabold', negative ? 'text-negative' : 'text-ink')}>{negative ? `−${money(-safe.amount)}` : money(safe.amount)}</span>
-        </li>
-      </ul>
+                <span className={cn('money shrink-0 text-sm font-bold', adds ? 'text-ink' : line.included && line.amount > 0 ? 'text-negative' : 'text-ink-3')}>
+                  {adds ? money(line.amount) : `−${money(line.amount)}`}
+                </span>
+              </li>
+            );
+          })}
+          <li className="flex items-center justify-between gap-3 py-3">
+            <span className="text-sm font-bold text-ink">Estimated safe to spend</span>
+            <span className={cn('money text-base font-extrabold', negative ? 'text-negative' : 'text-ink')}>{negative ? `−${money(-safe.amount)}` : money(safe.amount)}</span>
+          </li>
+        </ul>
+      </details>
 
       {safe.expectedIn > 0 && (
         <p className="mt-4 rounded-control bg-positive-soft px-3.5 py-3 text-sm text-ink">
@@ -294,87 +242,6 @@ function MoneyHealthCard() {
         Worked out only from what you have recorded in this Space. It is not a credit score or a judgement.
       </p>
     </Card>
-  );
-}
-
-// ── Finken noticed feed ────────────────────────────────────────────────────
-
-function Feed() {
-  const insights = useInsights();
-  const [section, setSection] = useState<InsightSection | 'all'>('all');
-  const present = INSIGHT_SECTIONS.filter((s) => insights.some((i) => i.section === s.value));
-  const shown = section === 'all' ? insights : insights.filter((i) => i.section === section);
-
-  if (insights.length === 0) {
-    return (
-      <Card>
-        <EmptyState
-          icon={Lightbulb}
-          title="Nothing to point out yet"
-          message="Finken only shares what your records support. Keep recording income and spending, and insights will appear here."
-        />
-      </Card>
-    );
-  }
-  return (
-    <div>
-      <div className="mb-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Insight topic">
-        {[{ value: 'all' as const, label: `All (${insights.length})` }, ...present.map((s) => ({ value: s.value, label: s.label }))].map((s) => (
-          <button
-            key={s.value}
-            type="button"
-            role="radio"
-            aria-checked={section === s.value}
-            onClick={() => setSection(s.value)}
-            className={cn(
-              'h-8 rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
-              section === s.value ? 'border-accent bg-accent text-on-fill' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
-            )}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
-      <ul className="grid gap-4 lg:grid-cols-2">
-        {shown.map((insight) => (
-          <li key={insight.id}>
-            <Card className="flex h-full flex-col">
-              <div className="flex items-start gap-3.5">
-                <span aria-hidden className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', TONE[insight.tone])}>
-                  <Lightbulb className="size-5" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-wider text-ink-3">{INSIGHT_SECTIONS.find((s) => s.value === insight.section)?.label}</p>
-                  <p className="mt-0.5 text-[15px] font-bold text-ink">{insight.title}</p>
-                </div>
-              </div>
-              <p className="mt-3 text-sm leading-relaxed text-ink-2">{insight.detail}</p>
-              {insight.why && (
-                <p className="mt-2 text-sm leading-relaxed text-ink-2">
-                  <span className="font-semibold text-ink">Why it matters: </span>
-                  {insight.why}
-                </p>
-              )}
-              {insight.facts && insight.facts.length > 0 && (
-                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-control bg-canvas px-3.5 py-3 text-[13px]">
-                  {insight.facts.map((f) => (
-                    <div key={f.label} className="min-w-0">
-                      <dt className="truncate text-ink-3">{f.label}</dt>
-                      <dd className="money truncate font-bold text-ink">{f.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              {insight.action && (
-                <div className="mt-auto pt-3">
-                  <TextLink to={insight.action.to}>{insight.action.label}</TextLink>
-                </div>
-              )}
-            </Card>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -508,7 +375,8 @@ function Analytics() {
           { label: 'Income', value: view.totals.income, to: link(dates, { type: 'income' }), tone: 'text-positive' },
           { label: 'Spent', value: view.totals.spent, to: link(dates, { type: 'expense' }) },
           { label: 'Net', value: view.totals.net, to: link(dates), tone: view.totals.net < 0 ? 'text-negative' : undefined },
-          { label: 'Typical full month spent', value: averageSpent },
+          // Only shown when the range holds a full month (not with This month).
+          ...(spentMonths.length > 0 ? [{ label: 'Typical full month spent', value: averageSpent }] : []),
         ].map((f) => {
           const body = (
             <>

@@ -29,7 +29,7 @@ export function SpaceSwitcher({ variant }: SpaceSwitcherProps) {
   const toast = useToast();
   const active = spaces.find((s) => s.id === activeSpaceId);
   const available = spaces.filter((s) => s.status === 'active');
-  // With one Space there is nothing to switch to: More > Spaces is where a second one is made.
+  // With one Space there is nothing to switch to: Manage > Spaces is where a second one is made.
   if (!active || available.length < 2) return null;
 
   return (
@@ -56,10 +56,11 @@ export function SpaceSwitcher({ variant }: SpaceSwitcherProps) {
             type="button"
             {...props}
             aria-label={`Current Space: ${active.name}. Switch Space`}
-            className="flex h-10 max-w-44 items-center gap-2 rounded-full border border-line bg-surface pl-1.5 pr-3 transition-colors hover:border-line-strong"
+            className="flex h-10 max-w-44 shrink-0 items-center gap-1 rounded-full border border-line bg-surface pl-1.5 pr-2 transition-colors hover:border-line-strong sm:gap-2 sm:pr-3"
           >
             <SpaceGlyph space={active} size="sm" />
-            <span className="truncate text-sm font-bold text-ink">{active.name}</span>
+            {/* On phones the top bar is full: the Space's picture alone, with its name in the label. */}
+            <span className="hidden truncate text-sm font-bold text-ink sm:inline">{active.name}</span>
             <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-ink-3" />
           </button>
         )

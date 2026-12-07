@@ -27,7 +27,7 @@ import { BackLink } from './MoneyPages';
 export function MorePage() {
   return (
     <div>
-      <PageHeader title="More" subtitle="Spaces, categories and your settings" />
+      <PageHeader title="Manage" subtitle="Accounts, Spaces, categories and plans. Settings and profile are at the top right." />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {MORE_SECTIONS.map((section) => (
           <Link
@@ -213,7 +213,7 @@ export function SpacesPage() {
 
   return (
     <div>
-      <BackLink to="/more">More</BackLink>
+      <BackLink to="/more">Manage</BackLink>
       <PageHeader
         title="Spaces"
         subtitle="Each Space has its own transactions, categories and accounts"

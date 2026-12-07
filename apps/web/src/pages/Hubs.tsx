@@ -5,11 +5,11 @@ import { BudgetsPage, GoalsPage, RecurringPage } from './PlanningPages';
 import { TodayPage } from './TodayPage';
 import { UpcomingPage } from './UpcomingPage';
 
-/** Plan: bills, regular payments, budgets and goals. Replaces Money's Upcoming, Recurring, Budgets and Goals. */
+/** Ken (was Plan): bills, regular payments, budgets and goals. Replaces Money's Upcoming, Recurring, Budgets and Goals. */
 export function PlanPage() {
   return (
     <Hub
-      title="Plan"
+      title="Ken"
       subtitle="Bills on the way, spending limits, and what you are saving for"
       tabs={[
         // One row of tabs: bills coming up, and the regular payments behind them, side by side.
@@ -38,15 +38,13 @@ export function PeopleHub() {
   );
 }
 
-/** Insights: the overview, analytics, what Finken noticed, and today, in one row of tabs. Replaces the separate Today page. */
+/** Insights: the overview with its charts, and today. What Finken noticed is at the top of the app. */
 export function InsightsHub() {
   return (
     <Hub
       title="Insights"
       tabs={[
-        { to: '/insights/overview', label: 'Overview', element: <InsightsPage view="overview" /> },
-        { to: '/insights/analytics', label: 'Analytics', element: <InsightsPage view="analytics" /> },
-        { to: '/insights/noticed', label: 'Noticed', element: <InsightsPage view="feed" /> },
+        { to: '/insights/overview', label: 'Overview', element: <InsightsPage /> },
         { to: '/insights/today', label: 'Today', element: <TodayPage /> },
       ]}
     />

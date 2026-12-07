@@ -436,7 +436,7 @@ export function buildInsights({
       why: 'Knowing when money tends to go makes it easier to plan around.',
       facts: [{ label: `Spent on ${DAYS[busiest.day]}s`, value: money(busiest.amount) }],
       tone: 'neutral',
-      action: { label: 'See spending by day', to: '/insights/analytics' },
+      action: { label: 'See spending by day', to: '/insights/overview' },
     });
   }
 

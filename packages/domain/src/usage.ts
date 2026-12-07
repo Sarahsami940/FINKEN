@@ -42,8 +42,6 @@ const SCREENS: [RegExp, string][] = [
   [/^\/people\/loans$/, 'loans'],
   [/^\/insights\/overview$/, 'insights'],
   [/^\/insights\/today$/, 'today'],
-  [/^\/insights\/analytics$/, 'analytics'],
-  [/^\/insights\/noticed$/, 'noticed'],
 ];
 
 /** Things people do, counted (never what they entered). */

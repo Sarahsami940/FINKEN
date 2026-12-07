@@ -314,7 +314,7 @@ export function CategoriesPage() {
 
   return (
     <div>
-      <BackLink to="/more">More</BackLink>
+      <BackLink to="/more">Manage</BackLink>
       <PageHeader
         title="Categories"
         subtitle={`How money is grouped in ${space.name}`}

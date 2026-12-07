@@ -155,7 +155,7 @@ export function ImportPage() {
 
   return (
     <div>
-      <BackLink to="/more">More</BackLink>
+      <BackLink to="/more">Manage</BackLink>
       <PageHeader title="Import from a file" subtitle={`Add transactions to ${space.name} from a bank or wallet statement, or a spreadsheet saved as CSV.`} />
       <div className="grid max-w-4xl gap-4">
         {done && (

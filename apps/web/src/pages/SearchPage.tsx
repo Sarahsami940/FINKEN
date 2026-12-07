@@ -66,7 +66,7 @@ export function SearchPage() {
   return (
     <div>
       <BackButton />
-      <PageHeader title="Search your money" subtitle="Ask in your own words. Answers come only from what you have recorded." />
+      <PageHeader title="Ask Finken" subtitle="Ask in your own words. Answers come only from what you have recorded." />
       <form onSubmit={submit} role="search" className="mb-5 flex gap-2">
         <label htmlFor="money-search" className="sr-only">
           Search your money

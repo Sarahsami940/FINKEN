@@ -254,7 +254,7 @@ test('a category made from the Add form is chosen, and accounts and goal entries
   await expect(form).toHaveCount(0);
 
   // What spending was for.
-  await page.goto(`${LOCAL_URL}/insights/analytics`);
+  await page.goto(`${LOCAL_URL}/insights/overview`);
   await expect(page.getByRole('heading', { name: 'Needs, wants and saving' })).toBeVisible();
   await page.goto(`${LOCAL_URL}/more/categories`);
   await expect(page.getByRole('link', { name: /^Pets/ }).first()).toContainText('Want');

@@ -1,4 +1,4 @@
-import { CalendarClock, ChartNoAxesColumn, Ellipsis, FileUp, Gem, House, Layers, List, type LucideIcon, Settings, Tags, Users, Wallet } from 'lucide-react';
+import { CalendarClock, ChartNoAxesColumn, Ellipsis, FileUp, Gem, House, Layers, List, type LucideIcon, Tags, Users, Wallet } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -11,18 +11,18 @@ export interface NavItem {
 export const PRIMARY_NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: House, end: true },
   { to: '/transactions', label: 'Activity', icon: List },
-  { to: '/plan', label: 'Plan', icon: CalendarClock },
-  { to: '/more', label: 'More', icon: Ellipsis },
+  { to: '/plan', label: 'Ken', icon: CalendarClock },
+  { to: '/more', label: 'Manage', icon: Ellipsis },
 ];
 
 /** The wider screen's sidebar has room for People and Insights too. */
 export const SIDEBAR_NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: House, end: true },
   { to: '/transactions', label: 'Activity', icon: List },
-  { to: '/plan', label: 'Plan', icon: CalendarClock },
+  { to: '/plan', label: 'Ken', icon: CalendarClock },
   { to: '/people', label: 'People', icon: Users },
   { to: '/insights', label: 'Insights', icon: ChartNoAxesColumn },
-  { to: '/more', label: 'More', icon: Ellipsis },
+  { to: '/more', label: 'Manage', icon: Ellipsis },
 ];
 
 export const MORE_SECTIONS: (NavItem & { summary: string })[] = [
@@ -33,5 +33,4 @@ export const MORE_SECTIONS: (NavItem & { summary: string })[] = [
   { to: '/more/categories', label: 'Categories', icon: Tags, summary: 'How your income and spending are grouped.' },
   { to: '/more/import', label: 'Import from a file', icon: FileUp, summary: 'Bring in a bank or wallet statement, or a spreadsheet, as a CSV file.' },
   { to: '/more/plans', label: 'Plans', icon: Gem, summary: 'Finken Free, Plus and Business: what each includes.' },
-  { to: '/more/settings', label: 'Settings and profile', icon: Settings, summary: 'Your name, sign-in, reminders and your data.' },
 ];

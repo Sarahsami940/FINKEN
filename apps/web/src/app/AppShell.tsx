@@ -1,8 +1,9 @@
-import { BriefcaseBusiness, Eye, Info, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { BriefcaseBusiness, Eye, Info, Plus, RefreshCw, Sparkles, X } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { FeedbackButton } from '../components/beta/Beta';
 import { useAddFlow } from '../components/money/AddFlow';
+import { NoticedButton } from '../components/money/Noticed';
 import { cn } from '../components/ui/cn';
 import { useSlider } from '../components/ui/slider';
 import { stopTrying, tryingFinken } from '../data/account';
@@ -34,7 +35,7 @@ function Sidebar() {
   const rail = useRef<HTMLElement>(null);
   const { box: railBox, animate: railAnimate } = useSlider(rail, 'a[aria-current="page"]', pathname);
   const { openMenu } = useAddFlow();
-  const { user, spaces, activeSpaceId } = useAppState();
+  const { spaces, activeSpaceId } = useAppState();
   const viewOnly = !store.canEdit(activeSpaceId);
   const isBusiness = spaces.find((sp) => sp.id === activeSpaceId)?.type === 'business';
 
@@ -56,20 +57,6 @@ function Sidebar() {
           Add
         </button>
       )}
-
-      <NavLink
-        to="/search"
-        className={({ isActive }) =>
-          cn(
-            'mt-2 flex h-11 [@media(max-height:760px)]:h-9 items-center gap-2.5 rounded-full border px-3.5 text-sm font-semibold transition-colors',
-            isActive ? 'border-accent bg-surface text-ink' : 'border-line bg-surface text-ink-3 hover:border-line-strong hover:text-ink',
-          )
-        }
-      >
-        <Search aria-hidden className="size-[18px]" />
-        <span className="min-w-0 flex-1 truncate whitespace-nowrap">Search your money</span>
-        <kbd className="rounded border border-line px-1.5 text-[11px] font-semibold text-ink-3">/</kbd>
-      </NavLink>
 
       <nav ref={rail} aria-label="Main" className="relative mt-6 [@media(max-height:760px)]:mt-3 flex-1 space-y-1 [@media(max-height:760px)]:space-y-0.5 overflow-y-auto">
         {/* The bar beside the active item slides to the new one (450ms). */}
@@ -102,32 +89,56 @@ function Sidebar() {
       </nav>
 
       <FeedbackButton variant="ghost" className="mt-2 justify-start [@media(max-height:760px)]:h-8" />
+    </aside>
+  );
+}
 
+/** Top right, on every screen: Ask Finken, what Finken noticed, and settings and profile. */
+function TopActions() {
+  const { user } = useAppState();
+  const initial = user ? (user.name.trim() || (user.isGuest ? 'Guest' : (user.email ?? 'Y'))).charAt(0).toUpperCase() : '';
+  return (
+    <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
+      <NavLink
+        to="/search"
+        className={({ isActive }) =>
+          cn(
+            'flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-bold transition-colors sm:h-10 sm:px-3.5 sm:text-sm',
+            isActive ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink',
+          )
+        }
+      >
+        <Sparkles aria-hidden className="hidden size-4 text-accent min-[400px]:block" />
+        <span className="whitespace-nowrap">Ask Finken</span>
+        <kbd aria-hidden className="ml-1 hidden rounded border border-line px-1.5 text-[11px] font-semibold text-ink-3 lg:inline">
+          /
+        </kbd>
+      </NavLink>
+      <NoticedButton />
       {user && (
-        <Link to="/more/settings" className="mt-2 flex items-center gap-3 rounded-2xl p-2 [@media(max-height:760px)]:p-1 transition-colors hover:bg-sunken">
-          <span aria-hidden className="flex size-9 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent-strong">
-            {(user.name.trim() || (user.isGuest ? 'Guest' : (user.email ?? 'Y'))).charAt(0).toUpperCase()}
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-bold text-ink">{user.name || (user.isGuest ? 'Guest' : 'Your account')}</span>
-            <span className="block truncate text-xs text-ink-3">{user.isGuest ? 'Saved only in this browser' : user.email}</span>
+        <Link
+          to="/more/settings"
+          aria-label="Settings and profile"
+          title="Settings and profile"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-sunken"
+        >
+          <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent-strong">
+            {initial}
           </span>
         </Link>
       )}
-    </aside>
+    </div>
   );
 }
 
 function MobileHeader() {
   return (
-    <header className="glass-blur sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b px-4 lg:hidden">
-      <Wordmark className="text-xl" />
-      <div className="flex min-w-0 items-center gap-1.5">
-        <Link to="/search" aria-label="Search your money" className="flex size-10 shrink-0 items-center justify-center rounded-xl text-ink-2 hover:bg-sunken hover:text-ink">
-          <Search className="size-5" />
-        </Link>
+    <header className="glass-blur sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b px-3 sm:px-4 lg:hidden">
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+        <Wordmark className="text-xl" />
         <SpaceSwitcher variant="compact" />
       </div>
+      <TopActions />
     </header>
   );
 }
@@ -325,6 +336,9 @@ export function AppShell() {
       <MobileHeader />
       <main data-motion={arriving ? 'on' : 'off'} className="px-4 pb-32 pt-6 sm:px-6 lg:ml-[16.5rem] lg:px-10 lg:pb-16 lg:pt-10">
         <div className="mx-auto max-w-6xl">
+          <div className="-mt-4 mb-4 hidden justify-end lg:flex">
+            <TopActions />
+          </div>
           <UpdateNotice />
           <ViewOnlyNotice />
           <StorageNotice />

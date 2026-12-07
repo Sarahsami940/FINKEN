@@ -20,7 +20,7 @@ export function PlansPage() {
 
   return (
     <div>
-      <BackLink to="/more">More</BackLink>
+      <BackLink to="/more">Manage</BackLink>
       <PageHeader title="Plans" subtitle="Finken Free is genuinely useful on its own. Plus and Business add more as you need it." />
 
       <div role="status" className="mb-5 flex items-start gap-3 rounded-card border border-accent/20 bg-accent-soft px-4 py-3.5 text-sm leading-relaxed text-ink-2">

@@ -20,7 +20,7 @@ import { setTheme, useTheme } from '../data/theme';
 import { track } from '../data/usage';
 import { PrototypeNotice, RegisterForm } from '../onboarding/AuthForms';
 import { MoveData } from '../onboarding/MoveData';
-import { BackLink } from './MoneyPages';
+import { BackButton } from './MoneyPages';
 
 interface CreateAccountDialogProps {
   open: boolean;
@@ -306,7 +306,7 @@ export function SettingsPage() {
 
   return (
     <div>
-      <BackLink to="/more">More</BackLink>
+      <BackButton />
       <PageHeader title="Settings and profile" />
       <div className="grid max-w-3xl gap-4">
         <AppearanceCard />

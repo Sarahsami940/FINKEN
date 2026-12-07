@@ -17,11 +17,8 @@ test('back arrows return to the screen before, or to the screen above', async ({
 
   // Search, from Activity, returns to Activity.
   await page.getByRole('link', { name: 'Activity' }).first().click();
-  await page
-    .getByRole('link', { name: /Search your money/ })
-    .first()
-    .click();
-  await expect(page.getByRole('heading', { name: 'Search your money' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ask Finken' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Ask Finken' })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/transactions$/);
 
@@ -30,13 +27,46 @@ test('back arrows return to the screen before, or to the screen above', async ({
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(home).toBeVisible();
 
-  // Screens under More go up one level. (Plan and People use tabs instead.)
+  // Screens under Manage go up one level. (Ken and People use tabs instead.)
   for (const [path, up, upUrl] of [
-    ['/more/settings', 'More', /\/more$/],
-    ['/more/import', 'More', /\/more$/],
+    ['/more/categories', 'Manage', /\/more$/],
+    ['/more/import', 'Manage', /\/more$/],
   ] as const) {
     await page.goto(path);
     await page.locator('main').getByRole('link', { name: up, exact: true }).click();
     await expect(page).toHaveURL(upUrl);
   }
+});
+
+test('Ask Finken, what Finken noticed, and settings are at the top right', async ({ page }) => {
+  await enterAsGuest(page);
+  await page
+    .getByRole('button', { name: /^Finken noticed/ })
+    .first()
+    .click();
+  const noticed = page.getByRole('dialog', { name: 'Finken noticed' });
+  await expect(noticed).toBeVisible();
+  await expect(noticed.getByRole('radiogroup', { name: 'Insight topic' })).toBeVisible();
+  await noticed.getByRole('button', { name: 'Close' }).click();
+
+  await page.getByRole('link', { name: 'Settings and profile' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings and profile' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+
+  // Manage and Ken are the new names; Settings is no longer listed under Manage.
+  await page.getByRole('link', { name: 'Manage', exact: true }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Manage' })).toBeVisible();
+  // (The top bar's own Settings and profile button is the only way there now.)
+  await expect(page.locator('main').getByRole('link', { name: /^Settings and profile .+/ })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Ken', exact: true }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Ken' })).toBeVisible();
+
+  // Insights is one page: the charts sit under Safe to spend, with This month as a range.
+  await page.goto('/insights/analytics');
+  await expect(page).toHaveURL(/\/insights\/overview$/);
+  await page.getByRole('radio', { name: 'This month' }).click();
+  await expect(page.getByRole('heading', { name: 'Needs, wants and saving' })).toBeVisible();
+  await expect(page.getByText('Estimated safe to spend')).toBeHidden();
+  await page.getByText('How this is worked out').click();
+  await expect(page.getByText('Estimated safe to spend')).toBeVisible();
 });

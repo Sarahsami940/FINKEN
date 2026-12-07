@@ -40,8 +40,14 @@ test('remind someone who owes you on WhatsApp, with the message written for you'
 test('"Remind" from Insights opens the reminder', async ({ page }) => {
   await enterAsGuest(page);
   await page.goto(`${LOCAL_URL}/insights`);
-  await page.getByRole('link', { name: 'Noticed', exact: true }).click();
-  const remind = page.getByRole('link', { name: /^Remind / }).first();
+  await page
+    .getByRole('button', { name: /^Finken noticed/ })
+    .first()
+    .click();
+  const remind = page
+    .getByRole('dialog', { name: 'Finken noticed' })
+    .getByRole('link', { name: /^Remind / })
+    .first();
   const name = (await remind.innerText()).replace(/^Remind /, '').trim();
   await remind.click();
   await expect(page.getByRole('dialog', { name: `Remind ${name}` })).toBeVisible();
