@@ -300,21 +300,24 @@ export function TransactionForm({ request, onClose, shortcuts, otherActions }: T
                 })}
               </div>
             )}
-            {store.canEdit(spaceId) && (
-              <button
-                type="button"
-                onClick={() => setCreatingCategory(true)}
-                className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent-strong hover:underline"
-              >
-                <Plus aria-hidden className="size-4" />
-                New category
-              </button>
-            )}
-            {shownCategories.length < categories.length && (
-              <button type="button" onClick={() => setAllCategories(true)} className="mt-2 text-[13px] font-semibold text-accent-strong hover:underline">
-                All categories ({categories.length})
-              </button>
-            )}
+            {/* Side by side, apart: All categories first, then making a new one. */}
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+              {shownCategories.length < categories.length && (
+                <button type="button" onClick={() => setAllCategories(true)} className="text-[13px] font-semibold text-accent-strong hover:underline">
+                  All categories ({categories.length})
+                </button>
+              )}
+              {store.canEdit(spaceId) && (
+                <button
+                  type="button"
+                  onClick={() => setCreatingCategory(true)}
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent-strong hover:underline"
+                >
+                  <Plus aria-hidden className="size-4" />
+                  New category
+                </button>
+              )}
+            </div>
             {category && category.subcategories.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`${category.name} subcategory`}>
                 {category.subcategories.map((s) => {

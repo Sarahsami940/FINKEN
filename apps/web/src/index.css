@@ -195,6 +195,26 @@
   }
 }
 
+/* The featured card's light moves very slowly, so it feels alive without drawing the eye. */
+@keyframes hero-drift {
+  from {
+    background-position: 0% 0%;
+  }
+  to {
+    background-position: 100% 100%;
+  }
+}
+@keyframes hero-glow {
+  from {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.85;
+  }
+  to {
+    transform: translate(-4rem, 3rem) scale(1.15);
+    opacity: 1;
+  }
+}
+
 @layer components {
   /*
    * Glass. Cards sit still over a smooth glow, where blurring changes almost nothing you can see, so
@@ -229,8 +249,10 @@
     position: relative;
     overflow: hidden;
     color: #fff;
-    /* Deep purple: from the dark brand shade to almost black. */
-    background: linear-gradient(135deg, var(--color-brand-800), #130c2c);
+    /* Deep purple: from the dark brand shade to almost black, shifting slowly (hero-drift). */
+    background: linear-gradient(135deg, var(--color-brand-800), #130c2c 55%, #2a1d63);
+    background-size: 200% 200%;
+    animation: hero-drift 18s ease-in-out infinite alternate;
     box-shadow:
       0 18px 40px -16px rgb(76 43 196 / 0.4),
       inset 0 1px 0 rgb(255 255 255 / 0.12);
@@ -249,6 +271,7 @@
     top: -15rem;
     border-radius: 9999px;
     background: radial-gradient(circle, rgb(155 131 245 / 0.3), transparent 60%);
+    animation: hero-glow 12s ease-in-out infinite alternate;
   }
   .card-hero::after {
     inset: 0;
@@ -405,6 +428,12 @@
     animation-duration: 0.01ms !important;
     /* biome-ignore lint/complexity/noImportantStyles: reduced motion must win over every component */
     transition-duration: 0.01ms !important;
+  }
+  /* An endless animation cut that short would flicker: the card's light stays still instead. */
+  .card-hero,
+  .card-hero::before {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat the rule above */
+    animation: none !important;
   }
 }
 

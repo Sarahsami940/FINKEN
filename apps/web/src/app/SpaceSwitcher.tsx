@@ -34,8 +34,8 @@ export function SpaceSwitcher({ variant }: SpaceSwitcherProps) {
 
   return (
     <Dropdown
-      align={variant === 'compact' ? 'right' : 'left'}
-      menuClassName={variant === 'sidebar' ? 'w-full' : 'w-64'}
+      align="left"
+      menuClassName={variant === 'sidebar' ? 'w-full' : 'w-64 max-w-[calc(100vw-7rem)]'}
       trigger={(props) =>
         variant === 'sidebar' ? (
           <button
