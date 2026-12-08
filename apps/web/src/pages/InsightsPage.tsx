@@ -285,6 +285,11 @@ function Analytics() {
   const dates = useMemo(() => analyticsRange(range, now, { from: customFrom, to: customTo }), [range, now, customFrom, customTo]);
   const [withIncome, setWithIncome] = useState<'spent' | 'both'>('both');
 
+  /** Changes the dates, for the whole page (the filters at the top and the chart's own picker). */
+  function setRange(v: AnalyticsRange) {
+    update(v === 'custom' ? { range: v, from: dates.from, to: dates.to } : { range: v === 'month' ? null : v, from: null, to: null });
+  }
+
   function update(changes: Record<string, string | null>) {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(changes)) {
@@ -354,12 +359,7 @@ function Analytics() {
           </Select>
         )}
         <div className="scroll-row -mx-4 max-w-[calc(100%+2rem)] px-4 sm:mx-0 sm:max-w-full sm:px-0">
-          <Segmented
-            value={range}
-            onChange={(v) => update(v === 'custom' ? { range: v, from: dates.from, to: dates.to } : { range: v === 'month' ? null : v, from: null, to: null })}
-            options={ANALYTICS_RANGES}
-            label="Date range"
-          />
+          <Segmented value={range} onChange={setRange} options={ANALYTICS_RANGES} label="Date range" />
         </div>
         {range === 'custom' && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-ink-3">
@@ -412,7 +412,21 @@ function Analytics() {
           <ChartCard
             title={withIncome === 'both' ? `Income and spending by ${view.byDay ? 'day' : 'month'}` : view.byDay ? 'Daily spending' : 'Monthly spending'}
             subtitle={`${formatDay(dates.from)} – ${formatDay(dates.to)} · ${monthCount} ${monthCount === 1 ? 'month' : 'months'}`}
-            action={
+          >
+            {/* The chart's own controls: which dates, and whether income is drawn too. */}
+            <div className="-mt-1 mb-4 flex flex-wrap items-center gap-2">
+              <Select
+                aria-label="Chart dates"
+                value={range}
+                onChange={(e) => setRange(e.target.value as AnalyticsRange)}
+                className="!h-8 !w-auto !rounded-full !py-0 !pl-3 !text-xs !font-semibold"
+              >
+                {ANALYTICS_RANGES.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.value === 'custom' ? 'Custom dates…' : r.label}
+                  </option>
+                ))}
+              </Select>
               <Segmented
                 value={withIncome}
                 onChange={setWithIncome}
@@ -423,8 +437,7 @@ function Analytics() {
                 label="Chart contents"
                 className="[&>button]:h-8 [&>button]:px-2.5 [&>button]:text-xs"
               />
-            }
-          >
+            </div>
             <LineChart
               points={view.points.map((p, i) => {
                 const day = Number(p.from.slice(8, 10));
@@ -439,6 +452,7 @@ function Analytics() {
               })}
               currency={currency}
               showIncome={withIncome === 'both'}
+              xTitle={view.byDay ? `Day of ${formatMonth(dates.from)}` : 'Month'}
               onSelect={(i) => navigate(link(view.points[i], { type: withIncome === 'spent' ? 'expense' : undefined }))}
             />
             {withIncome === 'both' && !view.byDay && (
