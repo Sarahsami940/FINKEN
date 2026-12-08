@@ -85,7 +85,7 @@ test('shows one reminder a day when something is due, without amounts or names',
   await dialog.getByRole('button', { name: /^(Save|Add)/ }).click();
   await expect(dialog).toBeHidden();
 
-  await page.goto(`${BUILT_URL}/more/settings`);
+  await page.goto(`${BUILT_URL}/more/settings/device`);
   await page.getByRole('button', { name: 'Turn on reminders' }).click();
   await expect(page.getByText(/^On\. Once a day/)).toBeVisible();
   const shown = async () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag })));

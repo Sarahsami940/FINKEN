@@ -40,7 +40,7 @@ export function Dropdown({ trigger, children, align = 'left', up, className, men
         <div
           role="menu"
           className={cn(
-            'absolute z-40 min-w-56 animate-pop-in rounded-2xl border border-line bg-surface p-1.5 shadow-raised',
+            'absolute z-40 min-w-56 animate-pop-in rounded-2xl border border-line bg-popover p-1.5 shadow-raised',
             align === 'right' ? 'right-0' : 'left-0',
             up ? 'bottom-full mb-2' : 'top-full mt-2',
             menuClassName,

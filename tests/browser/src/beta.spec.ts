@@ -71,7 +71,7 @@ test('usage is counted only after saying yes, and never holds amounts or names',
 
   // Settings says so, and can turn it off.
   await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }));
-  await page.goto(`${ACCOUNT_URL}/more/settings`);
+  await page.goto(`${ACCOUNT_URL}/more/settings/beta`);
   await expect(page.getByText('On: usage is counted.')).toBeVisible();
   await page.getByRole('button', { name: 'Stop sharing' }).click();
   await expect(page.getByText('Off: nothing is counted.')).toBeVisible();

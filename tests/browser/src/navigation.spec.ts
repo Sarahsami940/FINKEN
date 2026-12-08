@@ -50,7 +50,12 @@ test('Ask Finken, what Finken noticed, and settings are at the top right', async
   await noticed.getByRole('button', { name: 'Close' }).click();
 
   await page.getByRole('link', { name: 'Settings and profile' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Settings and profile' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  // Grouped like a phone's settings: a row opens its own page, with a way back.
+  await page.getByRole('link', { name: /^Appearance/ }).click();
+  await expect(page.getByRole('radio', { name: 'Dark' })).toBeVisible();
+  await page.locator('main').getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('link', { name: /^Your data/ })).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
 
   // Manage and Ken are the new names; Settings is no longer listed under Manage.

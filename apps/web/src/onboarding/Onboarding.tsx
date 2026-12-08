@@ -232,9 +232,9 @@ export function FirstSpaceStep() {
           <Field label="Currency" className="col-span-2">
             {(id) => (
               <Select id={id} value={currency} onChange={(e) => setCurrency(e.target.value)}>
-                {Object.keys(CURRENCIES).map((code) => (
+                {Object.entries(CURRENCIES).map(([code, meta]) => (
                   <option key={code} value={code}>
-                    {code}
+                    {code} — {meta.label}
                   </option>
                 ))}
               </Select>

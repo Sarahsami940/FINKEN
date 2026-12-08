@@ -1,11 +1,30 @@
 import { currentTimeZone, DEFAULT_TIME_ZONE, deviceTimeZone, isValidTimeZone } from '@finken/domain/dates';
-import { ArrowDownToLine, Bell, BellOff, Download, LogOut, MonitorSmartphone, RefreshCw, Trash2, UserRoundPlus } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import {
+  ArrowDownToLine,
+  Bell,
+  BellOff,
+  ChevronRight,
+  Database,
+  Download,
+  FlaskConical,
+  KeyRound,
+  LogOut,
+  type LucideIcon,
+  MonitorSmartphone,
+  Palette,
+  RefreshCw,
+  Trash2,
+  UserRound,
+  UserRoundPlus,
+} from 'lucide-react';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { FeedbackButton, USAGE_EXPLAINED, useUsageChoice } from '../components/beta/Beta';
 import { SecurityCard } from '../components/beta/SecurityCard';
 import { TimeZonePicker } from '../components/TimeZonePicker';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
+import { cn } from '../components/ui/cn';
 import { Field, Input } from '../components/ui/Field';
 import { Badge, PageHeader, Segmented } from '../components/ui/Misc';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
@@ -21,7 +40,7 @@ import { setTheme, useTheme } from '../data/theme';
 import { track } from '../data/usage';
 import { PrototypeNotice, RegisterForm } from '../onboarding/AuthForms';
 import { MoveData } from '../onboarding/MoveData';
-import { BackButton } from './MoneyPages';
+import { BackButton, BackLink } from './MoneyPages';
 
 interface CreateAccountDialogProps {
   open: boolean;
@@ -223,7 +242,53 @@ function AppearanceCard() {
   );
 }
 
+type SectionKey = 'profile' | 'appearance' | 'device' | 'security' | 'data' | 'beta';
+
+/** Settings, grouped as on a phone: a list of rows, each opening its own page. */
+const MENU_GROUPS = ['look', 'account', 'help'] as const;
+const SECTIONS: {
+  key: SectionKey;
+  title: string;
+  summary: string;
+  icon: LucideIcon;
+  tone: string;
+  group: (typeof MENU_GROUPS)[number];
+  shown: (withAccount: boolean) => boolean;
+}[] = [
+  { key: 'profile', title: 'Profile', summary: 'Your name and time zone', icon: UserRound, tone: 'bg-accent-soft text-accent-strong', group: 'account', shown: () => true },
+  {
+    key: 'appearance',
+    title: 'Appearance',
+    summary: 'Light, dark or the same as this device',
+    icon: Palette,
+    tone: 'bg-accent-soft text-accent-strong',
+    group: 'look',
+    shown: () => true,
+  },
+  {
+    key: 'device',
+    title: 'Notifications and this device',
+    summary: 'Reminders, installing Finken, working offline',
+    icon: Bell,
+    tone: 'bg-warning-soft text-warning',
+    group: 'look',
+    shown: () => true,
+  },
+  { key: 'security', title: 'Password and sign-in', summary: 'Your password and email', icon: KeyRound, tone: 'bg-positive-soft text-positive', group: 'account', shown: (a) => a },
+  {
+    key: 'data',
+    title: 'Your data',
+    summary: 'Where it is kept, downloading it, deleting your account',
+    icon: Database,
+    tone: 'bg-sunken text-ink-2',
+    group: 'account',
+    shown: () => true,
+  },
+  { key: 'beta', title: 'The Finken beta', summary: 'Feedback and sharing usage', icon: FlaskConical, tone: 'bg-sunken text-ink-2', group: 'help', shown: (a) => a },
+];
+
 export function SettingsPage() {
+  const { section } = useParams<{ section?: string }>();
   const { user, persistent, transactions, spaces } = useAppState();
   const toast = useToast();
   const [name, setName] = useState(user?.name ?? '');
@@ -305,12 +370,13 @@ export function SettingsPage() {
     }
   }
 
-  return (
-    <div>
-      <BackButton />
-      <PageHeader title="Settings and profile" />
-      <div className="grid max-w-3xl gap-4">
-        <AppearanceCard />
+  const leaveLabel = user.isGuest ? 'Leave the demo' : 'Log out';
+  const leave = () => (user.isGuest ? void leaveFinken() : void askToLeave());
+  const current = SECTIONS.find((sec) => sec.key === section);
+
+  const sectionBody: Record<SectionKey, ReactNode> = {
+    profile: (
+      <>
         <Card>
           <CardHeader
             title="Profile"
@@ -356,7 +422,13 @@ export function SettingsPage() {
             </Button>
           </Card>
         )}
-
+      </>
+    ),
+    appearance: <AppearanceCard />,
+    device: <DeviceCard />,
+    security: <SecurityCard />,
+    data: (
+      <>
         <Card>
           <CardHeader title="Your data" />
           <dl className="divide-y divide-line text-sm">
@@ -387,12 +459,6 @@ export function SettingsPage() {
               : `Nothing is sent to a server, ${user.isGuest ? 'with or without an account' : 'even with an account'}. Clearing this browser's site data removes your Finken records.`}
           </p>
         </Card>
-
-        <DeviceCard />
-
-        <SecurityCard />
-
-        {account && <BetaCard />}
 
         {account && (
           <Card>
@@ -428,23 +494,95 @@ export function SettingsPage() {
             </Button>
           </Card>
         )}
+      </>
+    ),
+    beta: <BetaCard />,
+  };
 
-        <Card>
-          <CardHeader
-            title={user.isGuest ? 'Leave the demo' : 'Log out'}
-            subtitle={
-              user.isGuest
-                ? 'Go back to the welcome screen. Your guest data stays in this browser and reopens when you choose Try Finken again.'
-                : account
-                  ? 'Your data stays in your account. This device’s copy is removed, so the next person to use it starts clean.'
-                  : 'Your data stays in this browser. Log in again with your email and password to see it.'
-            }
-          />
-          <Button icon={<LogOut className="size-4" />} onClick={() => (user.isGuest ? void leaveFinken() : void askToLeave())}>
-            {user.isGuest ? 'Leave the demo' : 'Log out'}
-          </Button>
-        </Card>
-      </div>
+  return (
+    <div>
+      {current ? (
+        <>
+          <BackLink to="/more/settings">Settings</BackLink>
+          <PageHeader title={current.title} />
+          <div className="grid max-w-3xl gap-4">{sectionBody[current.key]}</div>
+        </>
+      ) : (
+        <>
+          <BackButton />
+          <PageHeader title="Settings" />
+          <div className="grid max-w-2xl gap-5">
+            {/* Who you are, at the top, as on a phone. */}
+            <Link to="/more/settings/profile" className="flex items-center gap-4 rounded-card border border-line bg-surface p-4 transition-colors hover:border-line-strong">
+              <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-soft text-lg font-bold text-accent-strong">
+                {(user.name.trim() || (user.isGuest ? 'Guest' : (user.email ?? 'Y'))).charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[17px] font-bold text-ink">{user.name || (user.isGuest ? 'Guest' : 'Your account')}</span>
+                <span className="block truncate text-[13px] text-ink-3">{user.isGuest ? 'Guest · saved only in this browser' : `${user.email} · name and time zone`}</span>
+              </span>
+              <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-3" />
+            </Link>
+
+            {user.isGuest && (
+              <div className="flex flex-col gap-3 rounded-card border border-accent/30 bg-accent-soft/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm leading-relaxed text-ink-2">
+                  <span className="font-bold text-ink">Create your Finken account</span> to keep what you add and use it on every device.
+                </p>
+                <Button
+                  variant="primary"
+                  className="shrink-0"
+                  icon={<UserRoundPlus className="size-4" />}
+                  onClick={() => (tryingFinken ? stopTrying('register') : setCreating(true))}
+                >
+                  Create account
+                </Button>
+              </div>
+            )}
+
+            {MENU_GROUPS.map((group) => {
+              const rows = SECTIONS.filter((sec) => sec.group === group && sec.key !== 'profile' && sec.shown(Boolean(account)));
+              if (!rows.length) return null;
+              return (
+                <ul key={group} className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+                  {rows.map((sec) => (
+                    <li key={sec.key}>
+                      <Link to={`/more/settings/${sec.key}`} className="flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-canvas">
+                        <span aria-hidden className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', sec.tone)}>
+                          <sec.icon className="size-[18px]" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] font-semibold text-ink">{sec.title}</span>
+                          <span className="block truncate text-[13px] text-ink-3">{sec.summary}</span>
+                        </span>
+                        <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-3" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              );
+            })}
+
+            <div className="overflow-hidden rounded-card border border-line bg-surface">
+              <button type="button" onClick={leave} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-canvas">
+                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-negative-soft text-negative">
+                  <LogOut className="size-[18px]" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-negative">{leaveLabel}</span>
+                  <span className="block text-[13px] text-ink-3">
+                    {user.isGuest
+                      ? 'Back to the welcome screen. Guest data stays in this browser.'
+                      : account
+                        ? 'Your data stays in your account.'
+                        : 'Your data stays in this browser.'}
+                  </span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </>
+      )}
 
       <CreateAccountDialog open={creating} onClose={() => setCreating(false)} />
       {account && (

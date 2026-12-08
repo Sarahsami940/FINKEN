@@ -74,7 +74,7 @@ test('moves browser data into the account, then exports and deletes the account'
   expect(await availableMoney(page)).toBe(374950);
 
   // A copy of everything.
-  await page.goto(`${ACCOUNT_URL}/more/settings`);
+  await page.goto(`${ACCOUNT_URL}/more/settings/data`);
   await expect(page.getByText(/^Up to date/)).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download all your data' }).click()]);
   expect(download.suggestedFilename()).toMatch(/^finken-export-\d{4}-\d{2}-\d{2}\.json$/);

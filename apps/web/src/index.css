@@ -31,6 +31,8 @@
   --color-page: #ffffff;
   --color-canvas: #fafafc;
   --color-surface: rgb(255 255 255 / 0.82);
+  /* Menus that open over the page (the Space menu): solid, so nothing shows through. */
+  --color-popover: #ffffff;
   --color-surface-strong: rgb(255 255 255 / 0.92);
   --color-sunken: #f3f2f7;
   --color-line: #e6e3ef;
@@ -112,6 +114,7 @@
   --color-page: #0b0912;
   --color-canvas: #110e1b;
   --color-surface: rgb(28 23 44 / 0.68);
+  --color-popover: #1a1628;
   --color-surface-strong: rgb(30 25 47 / 0.94);
   --color-sunken: #241f35;
   --color-line: #2f2943;

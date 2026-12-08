@@ -37,6 +37,8 @@ const SCREENS: [string, string][] = [
   ['Spaces', '/more/spaces'],
   ['Categories', '/more/categories'],
   ['Settings', '/more/settings'],
+  ['Your data', '/more/settings/data'],
+  ['Notifications and this device', '/more/settings/device'],
   ['Import', '/more/import'],
 ];
 

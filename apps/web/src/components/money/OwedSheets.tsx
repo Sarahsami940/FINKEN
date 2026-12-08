@@ -2,8 +2,9 @@ import { formatDay, formatDueLabel, today } from '@finken/domain/dates';
 import { currencySymbol, formatMoney, moneyToInput, parseMoney } from '@finken/domain/format';
 import { habits, interestPaid, obligationPosition, obligationStatus, owedToYouKind, sharedAmount, sortByDateDesc, splitEqually, transactionLabel } from '@finken/domain/money';
 import type { Frequency, ID, Obligation, ObligationKind, Person, PersonRole, Transaction } from '@finken/domain/types';
-import { Ban, MessageCircle, Pencil, Percent, RotateCcw, Trash2, Wallet } from 'lucide-react';
+import { Ban, Contact, MessageCircle, Pencil, Percent, RotateCcw, Trash2, Wallet } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
+import { canPickContacts, pickContact } from '../../data/contacts';
 import { useAppState } from '../../data/hooks';
 import { store } from '../../data/store';
 import { Button } from '../ui/Button';
@@ -482,6 +483,23 @@ export function PersonEditor({ person, spaceId, defaultRole, onClose }: { person
       onClose={onClose}
       onSubmit={submit}
     >
+      {!person && canPickContacts() && (
+        <Button
+          type="button"
+          block
+          icon={<Contact className="size-4" />}
+          onClick={async () => {
+            const picked = await pickContact();
+            if (!picked) return;
+            if (picked.name) setName(picked.name);
+            if (picked.phone) setPhone(picked.phone);
+            if (picked.email) setEmail(picked.email);
+            setError(null);
+          }}
+        >
+          Choose from contacts
+        </Button>
+      )}
       <Field label="Name">
         {(id) => (
           <Input

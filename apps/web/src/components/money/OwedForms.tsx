@@ -2,8 +2,10 @@ import { today } from '@finken/domain/dates';
 import { currencySymbol, formatMoney, moneyToInput, parseMoney } from '@finken/domain/format';
 import { habits, obligationPosition, owedToYouKind, settlementType } from '@finken/domain/money';
 import type { Frequency, ID, Obligation, PersonRole, TransactionType } from '@finken/domain/types';
+import { Contact } from 'lucide-react';
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { canPickContacts, pickContact } from '../../data/contacts';
 import { useAppState } from '../../data/hooks';
 import { useReminders } from '../../data/reminders';
 import { store } from '../../data/store';
@@ -83,7 +85,23 @@ export function PersonPicker({ spaceId, personId, newName, onPerson, onNewName, 
           </Select>
         )}
       </Field>
-      {personId === NEW_PERSON && <Input aria-label="New person's name" value={newName} maxLength={40} placeholder="Their name" onChange={(e) => onNewName(e.target.value)} />}
+      {personId === NEW_PERSON && (
+        <div className="flex gap-2">
+          <Input aria-label="New person's name" value={newName} maxLength={40} placeholder="Their name" onChange={(e) => onNewName(e.target.value)} />
+          {canPickContacts() && (
+            <Button
+              type="button"
+              icon={<Contact className="size-4" />}
+              onClick={async () => {
+                const picked = await pickContact();
+                if (picked?.name) onNewName(picked.name);
+              }}
+            >
+              Contacts
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

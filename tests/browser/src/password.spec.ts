@@ -76,7 +76,7 @@ test('an account is created, confirmed and kept signed in, with nothing secret r
   await greeting(page, 'Hina');
 
   // Settings says the email is not confirmed; the emailed link confirms it.
-  await page.goto(`${ACCOUNT_URL}/more/settings`);
+  await page.goto(`${ACCOUNT_URL}/more/settings/security`);
   await expect(page.getByText('Not confirmed yet')).toBeVisible();
   await expectAccessible(page, 'Sign-in and security');
   await page.goto(`${ACCOUNT_URL}${await emailLink(request, 'hina@example.com', /^Confirm your email/)}`);
@@ -84,7 +84,7 @@ test('an account is created, confirmed and kept signed in, with nothing secret r
   // The token is taken out of the address straight away.
   expect(page.url()).not.toContain('token');
   await page.getByRole('button', { name: 'Open Finken' }).click();
-  await page.goto(`${ACCOUNT_URL}/more/settings`);
+  await page.goto(`${ACCOUNT_URL}/more/settings/security`);
   await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
 });
 
@@ -129,7 +129,7 @@ test('wrong passwords, a forgotten password, and changing it', async ({ page, re
   await greeting(page, 'Omar');
 
   // Changing the password needs the current one.
-  await page.goto(`${ACCOUNT_URL}/more/settings`);
+  await page.goto(`${ACCOUNT_URL}/more/settings/security`);
   await page.getByRole('button', { name: 'Change password' }).click();
   const dialog = page.getByRole('dialog', { name: 'Change your password' });
   await dialog.getByLabel('Current password').fill('a wrong current one');

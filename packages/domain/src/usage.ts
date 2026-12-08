@@ -29,6 +29,7 @@ const SCREENS: [RegExp, string][] = [
   [/^\/more\/spaces$/, 'spaces'],
   [/^\/more\/categories$/, 'categories'],
   [/^\/more\/settings$/, 'settings'],
+  [/^\/more\/settings\/[a-z]+$/, 'settings'],
   [/^\/more\/import$/, 'import'],
   [/^\/more\/plans$/, 'plans'],
   // Since Plan, People and Insights became tabs: the same names, so counts before and after compare.

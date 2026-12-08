@@ -120,6 +120,7 @@ export function App() {
               <Route path="more/spaces" element={<SpacesPage />} />
               <Route path="more/categories" element={<CategoriesPage />} />
               <Route path="more/settings" element={<SettingsPage />} />
+              <Route path="more/settings/:section" element={<SettingsPage />} />
               <Route path="more/import" element={<ImportPage />} />
               <Route path="more/plans" element={<PlansPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
