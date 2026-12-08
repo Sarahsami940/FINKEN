@@ -57,7 +57,10 @@ test('an owner shares the shop with someone who can only view it', async ({ brow
   await expect(accountant.page.getByLabel('Invite code')).toHaveValue(code);
   await accountant.page.getByRole('button', { name: 'Join', exact: true }).click();
   await expect(accountant.page.getByText(/^You joined .*: you can view it$/)).toBeVisible();
-  await expect(accountant.page.getByText(/Shared with you · Can view/)).toBeVisible();
+  // Both sides can see it is shared: who shared it, and with how many.
+  await expect(accountant.page.locator('main').getByText('Shared by Sana · Can view')).toBeVisible();
+  await owner.page.goto(`${ACCOUNT_URL}/more/spaces`);
+  await expect(owner.page.locator('main').getByText('Shared with 1 person')).toBeVisible();
 
   // Inside the shop: told it is view-only, the sale is there, and there is no Add button.
   await accountant.page.goto(`${ACCOUNT_URL}/transactions`);
