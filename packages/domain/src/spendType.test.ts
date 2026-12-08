@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { daysIn } from './analytics';
 import { defaultCategories, SPEND_TYPES } from './defaults';
-import { spendingByType } from './money';
+import { ofSpendType, spendingByType } from './money';
 import type { Category, Transaction } from './types';
 
 const cat = (id: string, spendType?: Category['spendType']): Category => ({
@@ -77,5 +78,26 @@ describe('editing an account by its balance today', () => {
     expect(accountBalances([account], recorded)[0].balance).toBe(57_000);
     const opening = openingForBalance('cash', 40_000, recorded);
     expect(accountBalances([{ ...account, openingBalance: opening }], recorded)[0].balance).toBe(40_000);
+  });
+});
+
+describe('filtering by what spending was for', () => {
+  it('keeps only expenses in categories of that type', () => {
+    const cats = [cat('food', 'need'), cat('fun', 'want'), cat('gold', 'saving'), cat('misc')];
+    const list = [tx('a', 'expense', 100, 'food'), tx('b', 'expense', 50, 'fun'), tx('c', 'income', 70, 'food'), tx('d', 'expense', 20, 'misc'), tx('e', 'expense', 30)];
+    expect(ofSpendType(list, cats, 'need').map((t) => t.id)).toEqual(['a']);
+    expect(ofSpendType(list, cats, 'want').map((t) => t.id)).toEqual(['b']);
+    expect(ofSpendType(list, cats, 'saving')).toEqual([]);
+  });
+});
+
+describe('day by day', () => {
+  it('gives every day of the range, empty days included', () => {
+    const days = daysIn([{ ...tx('a', 'expense', 100, 'food'), date: '2026-12-02' }], { from: '2026-12-01', to: '2026-12-03' });
+    expect(days.map((d) => [d.from, d.spent])).toEqual([
+      ['2026-12-01', 0],
+      ['2026-12-02', 100],
+      ['2026-12-03', 0],
+    ]);
   });
 });

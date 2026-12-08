@@ -1,7 +1,7 @@
 import { addDays, formatMonthYear, formatRelativeDay, monthRange, today } from '@finken/domain/dates';
 import { formatMoney } from '@finken/domain/format';
-import { filterTransactions, groupByDate, sortTransactions, summarize, type TransactionSort } from '@finken/domain/money';
-import type { DateRange, TransactionType } from '@finken/domain/types';
+import { filterTransactions, groupByDate, ofSpendType, sortTransactions, summarize, type TransactionSort } from '@finken/domain/money';
+import type { DateRange, SpendType, TransactionType } from '@finken/domain/types';
 import { Inbox, Plus, SearchX } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -44,6 +44,13 @@ const PERIODS: { value: string; label: string; range: (now: string) => DateRange
   { value: 'this-year', label: 'This year', range: (now) => ({ from: `${now.slice(0, 4)}-01-01`, to: `${now.slice(0, 4)}-12-31` }) },
 ];
 
+/** Spending by what it was for: the type each expense category has. */
+const SPEND_FILTERS: { value: SpendType; label: string }[] = [
+  { value: 'need', label: 'Needs' },
+  { value: 'want', label: 'Wants' },
+  { value: 'saving', label: 'Saving' },
+];
+
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const ALL_SPACES = 'all';
 
@@ -75,6 +82,9 @@ export function TransactionsPage() {
   // Categories and accounts belong to one Space, so those filters apply only inside a single Space.
   const categoryId = !allSpaces && categories.some((c) => c.id === params.get('category')) ? params.get('category')! : '';
   const accountId = !allSpaces && accounts.some((a) => a.id === params.get('account')) ? params.get('account')! : '';
+  // What spending was for (Personal and Family Spaces; Business categories have no type).
+  const spendTypes = !allSpaces && categories.some((c) => c.spendType);
+  const spend: SpendType | '' = spendTypes && SPEND_FILTERS.some((f) => f.value === params.get('spend')) ? (params.get('spend') as SpendType) : '';
 
   function update(changes: Record<string, string>) {
     const next = new URLSearchParams(params);
@@ -116,10 +126,10 @@ export function TransactionsPage() {
     return PERIODS.find((p) => p.value === period)?.range(today());
   }, [month, period, from, to]);
 
-  const filtered = useMemo(
-    () => filterTransactions(transactions, { search, type, categoryId: categoryId || undefined, accountId: accountId || undefined, range }, categories),
-    [transactions, categories, search, type, categoryId, accountId, range],
-  );
+  const filtered = useMemo(() => {
+    const list = filterTransactions(transactions, { search, type, categoryId: categoryId || undefined, accountId: accountId || undefined, range }, categories);
+    return spend ? ofSpendType(list, categories, spend) : list;
+  }, [transactions, categories, search, type, categoryId, accountId, range, spend]);
 
   const byAmount = sort === 'largest' || sort === 'smallest';
   // By date the list is grouped into days; by amount it is one ranked list.
@@ -130,7 +140,7 @@ export function TransactionsPage() {
   const totals = useMemo(() => summarize(filtered), [filtered]);
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const spaceById = useMemo(() => new Map(state.spaces.map((s) => [s.id, s])), [state.spaces]);
-  const filtersActive = Boolean(search || type !== 'all' || period || categoryId || accountId || allSpaces || sort !== 'newest');
+  const filtersActive = Boolean(search || type !== 'all' || period || categoryId || accountId || spend || allSpaces || sort !== 'newest');
   const clear = () => setParams({}, { replace: true });
 
   if (!active.space) return null;
@@ -203,6 +213,16 @@ export function TransactionsPage() {
                 </option>
               ))}
           </Select>
+          {spendTypes && (
+            <Select aria-label="What it was for" value={spend} onChange={(e) => update({ spend: e.target.value })}>
+              <option value="">Needs, wants and saving</option>
+              {SPEND_FILTERS.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </Select>
+          )}
           <Select aria-label="Account" value={accountId} disabled={allSpaces} onChange={(e) => update({ account: e.target.value })}>
             <option value="">{allSpaces ? 'Accounts (one Space)' : 'All accounts'}</option>
             {!allSpaces &&

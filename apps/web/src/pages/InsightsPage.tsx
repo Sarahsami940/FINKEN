@@ -5,6 +5,7 @@ import {
   budgetAdherence,
   categoryTrends,
   dailyStats,
+  daysIn,
   monthsIn,
   recurringBreakdown,
   weekdaySpending,
@@ -21,8 +22,8 @@ import { ChevronDown, Info, ShieldCheck, Sparkles, TrendingDown, TrendingUp } fr
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { DonutChart } from '../components/charts/DonutChart';
+import { LineChart } from '../components/charts/LineChart';
 import { MiniBars } from '../components/charts/MiniBars';
-import { MonthlyBars } from '../components/charts/MonthlyBars';
 import { TextLink } from '../components/money/DashboardParts';
 import { CategoryIcon } from '../components/money/parts';
 import { Card, CardHeader } from '../components/ui/Card';
@@ -278,7 +279,7 @@ function Analytics() {
   // Adding up Spaces only makes sense when they share a currency.
   const canCombine = activeSpaces.length > 1 && currencies.size === 1;
   const allSpaces = canCombine && params.get('space') === ALL;
-  const range: AnalyticsRange = ANALYTICS_RANGES.some((r) => r.value === params.get('range')) ? (params.get('range') as AnalyticsRange) : '6m';
+  const range: AnalyticsRange = ANALYTICS_RANGES.some((r) => r.value === params.get('range')) ? (params.get('range') as AnalyticsRange) : 'month';
   const customFrom = params.get('from') ?? '';
   const customTo = params.get('to') ?? '';
   const dates = useMemo(() => analyticsRange(range, now, { from: customFrom, to: customTo }), [range, now, customFrom, customTo]);
@@ -309,7 +310,12 @@ function Analytics() {
   const view = useMemo(() => {
     const list = inPeriod(data.transactions, dates);
     const months = monthsIn(data.transactions, dates);
+    // Within one month the chart goes day by day; over longer ranges, month by month.
+    const byDay = months.length === 1;
+    const points = byDay ? daysIn(data.transactions, dates) : months;
     return {
+      byDay,
+      points,
       totals: summarize(list),
       months,
       byCategory: spendingByCategory(list, data.categories).filter((c) => c.amount > 0),
@@ -350,7 +356,7 @@ function Analytics() {
         <div className="scroll-row -mx-4 max-w-[calc(100%+2rem)] px-4 sm:mx-0 sm:max-w-full sm:px-0">
           <Segmented
             value={range}
-            onChange={(v) => update(v === 'custom' ? { range: v, from: dates.from, to: dates.to } : { range: v === '6m' ? null : v, from: null, to: null })}
+            onChange={(v) => update(v === 'custom' ? { range: v, from: dates.from, to: dates.to } : { range: v === 'month' ? null : v, from: null, to: null })}
             options={ANALYTICS_RANGES}
             label="Date range"
           />
@@ -404,7 +410,7 @@ function Analytics() {
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
           <ChartCard
-            title={withIncome === 'both' ? 'Income and spending by month' : 'Monthly spending'}
+            title={withIncome === 'both' ? `Income and spending by ${view.byDay ? 'day' : 'month'}` : view.byDay ? 'Daily spending' : 'Monthly spending'}
             subtitle={`${formatDay(dates.from)} – ${formatDay(dates.to)} · ${monthCount} ${monthCount === 1 ? 'month' : 'months'}`}
             action={
               <Segmented
@@ -419,16 +425,23 @@ function Analytics() {
               />
             }
           >
-            <MonthlyBars
-              data={view.months.map((m) => ({ month: m.from, income: m.income, spent: m.spent, net: m.net }))}
+            <LineChart
+              points={view.points.map((p, i) => {
+                const day = Number(p.from.slice(8, 10));
+                const label = view.byDay
+                  ? day === 1 || day % 5 === 0 || i === view.points.length - 1
+                    ? String(day)
+                    : ''
+                  : view.points.length > 12 && i % 2 === 1
+                    ? ''
+                    : formatMonth(p.from, 'short');
+                return { label, title: view.byDay ? formatDay(p.from) : formatMonthYear(p.from), income: p.income, spent: p.spent };
+              })}
               currency={currency}
               showIncome={withIncome === 'both'}
-              onSelect={(p) => {
-                const m = view.months.find((x) => x.from === p.month)!;
-                navigate(link(m, { type: withIncome === 'spent' ? 'expense' : undefined }));
-              }}
+              onSelect={(i) => navigate(link(view.points[i], { type: withIncome === 'spent' ? 'expense' : undefined }))}
             />
-            {withIncome === 'both' && (
+            {withIncome === 'both' && !view.byDay && (
               <div className="scroll-row mt-4 flex gap-2 border-t border-line pt-3 text-xs">
                 {view.months.map((m) => (
                   <span key={m.from} className="min-w-14 flex-1 text-center">

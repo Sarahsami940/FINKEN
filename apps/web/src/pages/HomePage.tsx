@@ -2,11 +2,12 @@ import { transactionsLink } from '@finken/domain/dashboard';
 import { currentHour, formatDay, formatDueLabel, formatFullDate, formatRelativeDay, monthRange, today } from '@finken/domain/dates';
 import { formatMoney } from '@finken/domain/format';
 import { DEFAULT_SAFE_OPTIONS, safeToSpend } from '@finken/domain/health';
-import { accountBalances, sortByDateDesc, summarize } from '@finken/domain/money';
+import { accountBalances, ofSpendType, sortByDateDesc, summarize } from '@finken/domain/money';
 import { budgetStatus } from '@finken/domain/planning';
+import type { SpendType } from '@finken/domain/types';
 import { daysFrom, expectedEvents } from '@finken/domain/upcoming';
 import { ArrowDownLeft, ArrowUpRight, BriefcaseBusiness, ChevronRight, CircleCheck, PiggyBank, Plus, Users } from 'lucide-react';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSharingNote } from '../app/sharing';
 import { UsageQuestion } from '../components/beta/Beta';
@@ -48,10 +49,18 @@ interface Attention {
  * what can I spend, does anything need me, and what happened lately.
  * Charts, budgets, goals and money owed each have their own page, one tap away.
  */
+/** Spending by what it was for: the type each expense category has. */
+const SPEND_FILTERS: { value: SpendType; label: string }[] = [
+  { value: 'need', label: 'Needs' },
+  { value: 'want', label: 'Wants' },
+  { value: 'saving', label: 'Saving' },
+];
+
 export function HomePage() {
   const { user } = useAppState();
   const { space, currency, transactions, categories, accounts, recurring, budgets, goals, goalEntries, people, obligations } = useSpaceData();
   const { openMenu, openDetail, canAdd } = useAddFlow();
+  const [spend, setSpend] = useState<SpendType | ''>('');
   // A shared Space says so, and who it is shared with or by.
   const sharedNote = useSharingNote(space?.id);
   const now = today();
@@ -113,6 +122,9 @@ export function HomePage() {
   }
 
   const nothingYet = transactions.length === 0;
+  // Recent, narrowed to needs, wants or saving (Personal and Family Spaces).
+  const spendTypes = categories.some((c) => c.spendType);
+  const recent = spend ? sortByDateDesc(ofSpendType(transactions, categories, spend)).slice(0, 5) : view.recent;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -203,7 +215,26 @@ export function HomePage() {
 
         {/* 3. What happened lately? */}
         <Card>
-          <CardHeader title="Recent" action={nothingYet ? undefined : <TextLink to="/transactions">See all</TextLink>} />
+          <CardHeader title="Recent" action={nothingYet ? undefined : <TextLink to={spend ? `/transactions?spend=${spend}` : '/transactions'}>See all</TextLink>} />
+          {!nothingYet && spendTypes && (
+            <div className="scroll-row -mx-1 mb-2 flex gap-2 px-1" role="radiogroup" aria-label="What it was for">
+              {[{ value: '' as const, label: 'All' }, ...SPEND_FILTERS].map((f) => (
+                <button
+                  key={f.value || 'all'}
+                  type="button"
+                  role="radio"
+                  aria-checked={spend === f.value}
+                  onClick={() => setSpend(f.value)}
+                  className={cn(
+                    'h-8 shrink-0 rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
+                    spend === f.value ? 'border-accent bg-accent text-on-fill' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
           {nothingYet ? (
             <div className="py-2 text-center">
               <p className="text-sm text-ink-2">Nothing recorded yet. Your first expense takes a few seconds.</p>
@@ -215,7 +246,10 @@ export function HomePage() {
             </div>
           ) : (
             <ul className="-mx-2">
-              {view.recent.map((t) => (
+              {recent.length === 0 && (
+                <li className="px-2 py-4 text-center text-sm text-ink-3">Nothing recorded for {SPEND_FILTERS.find((f) => f.value === spend)?.label.toLowerCase()} yet.</li>
+              )}
+              {recent.map((t) => (
                 <li key={t.id}>
                   <TransactionItem
                     transaction={t}

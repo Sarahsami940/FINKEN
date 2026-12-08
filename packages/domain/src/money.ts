@@ -14,7 +14,7 @@
  */
 import { addDays, addMonths, inRange, monthRange, nextOccurrence, parseISODate, today } from './dates';
 import { formatNumber, isMinorAmount } from './format';
-import type { Account, Category, DateRange, ID, ISODate, Obligation, ObligationKind, Person, Transaction, TransactionDraft, TransactionType } from './types';
+import type { Account, Category, DateRange, ID, ISODate, Obligation, ObligationKind, Person, SpendType, Transaction, TransactionDraft, TransactionType } from './types';
 
 /** Which way money moves through `accountId`: in (+1), out (-1), or between accounts (0). */
 export const DIRECTION: Record<TransactionType, 1 | -1 | 0> = {
@@ -645,6 +645,12 @@ export function spendingByType(transactions: Transaction[], categories: Category
     split.total += row.amount;
   }
   return split;
+}
+
+/** Spending of one kind (need, want or saving): expenses whose category is of that type. */
+export function ofSpendType(transactions: Transaction[], categories: Category[], type: SpendType): Transaction[] {
+  const ids = new Set(categories.filter((c) => c.kind === 'expense' && c.spendType === type).map((c) => c.id));
+  return transactions.filter((t) => t.type === 'expense' && Boolean(t.categoryId) && ids.has(t.categoryId!));
 }
 
 /**

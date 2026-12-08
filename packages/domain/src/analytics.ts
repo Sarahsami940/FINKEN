@@ -53,6 +53,16 @@ export function monthsIn(transactions: Transaction[], range: DateRange): MonthTo
   return out;
 }
 
+/** One entry per day of the range: what came in and what was spent. */
+export function daysIn(transactions: Transaction[], range: DateRange): MonthTotals[] {
+  const out: MonthTotals[] = [];
+  for (let d = range.from; d <= range.to; d = addDays(d, 1)) {
+    const s = summarize(transactions, { from: d, to: d });
+    out.push({ from: d, to: d, income: s.income, spent: s.spent, net: s.net });
+  }
+  return out;
+}
+
 export interface CategoryTrend {
   category: CategorySpend;
   /** Spending in each month of the range, oldest first. */
