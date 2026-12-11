@@ -29,18 +29,35 @@ function Wordmark({ className }: { className?: string }) {
 const QUESTIONS = ['Where is my money?', 'Where is it going?', "What's coming up?", 'What can I afford?', 'What should I do next?'];
 
 function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () => void; onLogin: () => void }) {
+  const questions = (big: boolean) => (
+    <ul className={big ? 'mt-6 space-y-5' : 'mt-4 space-y-2.5'}>
+      {QUESTIONS.map((question, i) => (
+        <li key={question} className={cn('flex items-baseline', big ? 'gap-5' : 'gap-3.5')}>
+          <span className="money w-4 shrink-0 text-sm font-semibold text-white/40">{i + 1}</span>
+          <span className={cn('font-bold leading-tight tracking-tight', big ? 'text-[28px]' : 'text-[19px]')}>{question}</span>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
-    <div className="grid min-h-dvh lg:grid-cols-2">
-      <div className="flex flex-col px-6 py-6 sm:px-10 lg:px-16 lg:py-10">
+    <>
+      {/* Phones: one screen, nothing to scroll. The purple card says it all; the three ways in sit at the bottom. */}
+      <div className="flex h-dvh flex-col overflow-hidden px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 lg:hidden">
         <Wordmark />
-        <div className="flex flex-1 flex-col justify-center py-10 lg:py-12">
-          <h1 className="max-w-md text-[40px] font-extrabold leading-[1.05] tracking-tight text-ink sm:text-[56px]">Your Money, Made Simple.</h1>
-          <p className="mt-5 max-w-md text-[17px] leading-relaxed text-ink-2">
-            Finken keeps your income, spending and upcoming payments in one calm place — for yourself, your family or your business — and helps you see what to do next.
-          </p>
-          <div className="mt-8 flex max-w-md flex-col gap-3 sm:flex-row">
-            <Button variant="primary" size="lg" block onClick={onStart}>
-              Get Started
+        <div className="card-hero mt-4 flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-[1.75rem] px-6 py-6">
+          <h1 className="text-[32px] font-extrabold leading-[1.05] tracking-tight">Your Money, Made Simple.</h1>
+          <p className="mt-3 text-sm font-semibold text-white/60">Finken helps you answer</p>
+          {questions(false)}
+          <p className="mt-5 text-sm leading-relaxed text-white/60">Simple on the surface. Intelligent underneath.</p>
+        </div>
+        <div className="mt-4 grid shrink-0 gap-2.5">
+          <Button variant="primary" size="lg" block onClick={onStart}>
+            Get Started
+          </Button>
+          <div className={cn('grid gap-2.5', onTry && 'grid-cols-2')}>
+            <Button size="lg" block onClick={onLogin}>
+              Log in
             </Button>
             {onTry && (
               <Button size="lg" block onClick={onTry}>
@@ -48,32 +65,45 @@ function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () 
               </Button>
             )}
           </div>
-          {onTry && <p className="mt-4 max-w-md text-sm text-ink-3">Try Finken opens a demo with sample data. No account needed — everything stays in this browser.</p>}
-          <p className="mt-6 text-sm text-ink-2">
-            Already have an account?{' '}
-            <button type="button" onClick={onLogin} className="font-bold text-accent hover:text-accent-strong">
-              Log in
-            </button>
-          </p>
         </div>
       </div>
 
-      {/* Beside the welcome on wide screens; below it on phones. */}
-      <div className="px-4 pb-6 lg:p-4">
-        <div className="card-hero flex h-full flex-col justify-center rounded-[1.75rem] px-6 py-8 sm:px-10 lg:rounded-[2rem] lg:px-14 lg:py-0">
-          <p className="text-sm font-semibold text-white/60">Finken helps you answer</p>
-          <ul className="mt-5 space-y-3.5 lg:mt-6 lg:space-y-5">
-            {QUESTIONS.map((question, i) => (
-              <li key={question} className="flex items-baseline gap-5">
-                <span className="money w-5 text-sm font-semibold text-white/40">{i + 1}</span>
-                <span className="text-[21px] font-bold leading-tight tracking-tight sm:text-[24px] lg:text-[28px]">{question}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-7 max-w-sm text-[15px] leading-relaxed text-white/60 lg:mt-10">Simple on the surface. Intelligent underneath.</p>
+      {/* Wider screens: the welcome beside the card. */}
+      <div className="hidden min-h-dvh grid-cols-2 lg:grid">
+        <div className="flex flex-col px-16 py-10">
+          <Wordmark />
+          <div className="flex flex-1 flex-col justify-center py-12">
+            <h1 className="max-w-md text-[56px] font-extrabold leading-[1.05] tracking-tight text-ink">Your Money, Made Simple.</h1>
+            <p className="mt-5 max-w-md text-[17px] leading-relaxed text-ink-2">
+              Finken keeps your income, spending and upcoming payments in one calm place — for yourself, your family or your business — and helps you see what to do next.
+            </p>
+            <div className="mt-8 grid max-w-md gap-3">
+              <Button variant="primary" size="lg" block onClick={onStart}>
+                Get Started
+              </Button>
+              <div className={cn('grid gap-3', onTry && 'grid-cols-2')}>
+                <Button size="lg" block onClick={onLogin}>
+                  Log in
+                </Button>
+                {onTry && (
+                  <Button size="lg" block onClick={onTry}>
+                    Try Finken
+                  </Button>
+                )}
+              </div>
+            </div>
+            {onTry && <p className="mt-4 max-w-md text-sm text-ink-3">Try Finken opens a demo with sample data. No account needed — everything stays in this browser.</p>}
+          </div>
+        </div>
+        <div className="p-4">
+          <div className="card-hero flex h-full flex-col justify-center rounded-[2rem] px-14">
+            <p className="text-sm font-semibold text-white/60">Finken helps you answer</p>
+            {questions(true)}
+            <p className="mt-10 max-w-sm text-[15px] leading-relaxed text-white/60">Simple on the surface. Intelligent underneath.</p>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 

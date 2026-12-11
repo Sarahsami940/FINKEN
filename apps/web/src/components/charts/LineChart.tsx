@@ -5,6 +5,8 @@ import { cn } from '../ui/cn';
 export interface LinePoint {
   /** Under the chart: a day ("5") or a month ("Dec"). Empty to leave a gap. */
   label: string;
+  /** Left out on phones when there is no room for every label (every other day of a long month). */
+  minor?: boolean;
   /** Read out and shown on hover: "5 December" or "December 2026". */
   title: string;
   income: number;
@@ -185,7 +187,11 @@ export function LineChart({ points, currency, showIncome = true, xTitle, onSelec
               <span
                 // biome-ignore lint/suspicious/noArrayIndexKey: points of a fixed range, in order
                 key={i}
-                className={cn('min-w-0 flex-1 overflow-visible whitespace-nowrap text-center text-[11px] font-medium', i === active ? 'text-ink' : 'text-ink-3')}
+                className={cn(
+                  'min-w-0 flex-1 overflow-visible whitespace-nowrap text-center text-[10px] font-medium sm:text-[11px]',
+                  i === active ? 'text-ink' : 'text-ink-3',
+                  p.minor && 'max-sm:invisible',
+                )}
               >
                 {p.label}
               </span>

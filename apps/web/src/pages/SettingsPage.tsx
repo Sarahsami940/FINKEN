@@ -505,13 +505,13 @@ export function SettingsPage() {
         <>
           <BackLink to="/more/settings">Settings</BackLink>
           <PageHeader title={current.title} />
-          <div className="grid max-w-3xl gap-4">{sectionBody[current.key]}</div>
+          <div className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4">{sectionBody[current.key]}</div>
         </>
       ) : (
         <>
           <BackButton />
           <PageHeader title="Settings" />
-          <div className="grid max-w-2xl gap-5">
+          <div className="grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-5">
             {/* Who you are, at the top, as on a phone. */}
             <Link to="/more/settings/profile" className="flex items-center gap-4 rounded-card border border-line bg-surface p-4 transition-colors hover:border-line-strong">
               <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent-soft text-lg font-bold text-accent-strong">

@@ -48,9 +48,10 @@ export function InsightsPage() {
     <div>
       <PageHeader title="Insights" subtitle={`What ${space.name}'s records are showing, and what to do next`} />
       {/* One page: today's position first, then the charts, with one set of filters. */}
-      <Overview />
+      {/* The charts first, for this month unless another range is chosen; then where things stand today. */}
+      <Analytics />
       <div className="mt-8">
-        <Analytics />
+        <Overview />
       </div>
     </div>
   );
@@ -441,14 +442,10 @@ function Analytics() {
             <LineChart
               points={view.points.map((p, i) => {
                 const day = Number(p.from.slice(8, 10));
-                const label = view.byDay
-                  ? day === 1 || day % 5 === 0 || i === view.points.length - 1
-                    ? String(day)
-                    : ''
-                  : view.points.length > 12 && i % 2 === 1
-                    ? ''
-                    : formatMonth(p.from, 'short');
-                return { label, title: view.byDay ? formatDay(p.from) : formatMonthYear(p.from), income: p.income, spent: p.spent };
+                // Every day of the month so far is on the chart and labelled; on a phone, a long month shows every other day.
+                const label = view.byDay ? String(day) : view.points.length > 12 && i % 2 === 1 ? '' : formatMonth(p.from, 'short');
+                const minor = view.byDay && view.points.length > 16 && day % 2 === 0 && i !== view.points.length - 1;
+                return { label, minor, title: view.byDay ? formatDay(p.from) : formatMonthYear(p.from), income: p.income, spent: p.spent };
               })}
               currency={currency}
               showIncome={withIncome === 'both'}

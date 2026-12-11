@@ -108,7 +108,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          'glass-strong relative flex max-h-[92dvh] w-full flex-col rounded-t-sheet border border-glass-edge shadow-overlay outline-none sm:rounded-card',
+          'relative flex max-h-[92dvh] w-full flex-col rounded-t-sheet border border-line bg-popover shadow-overlay outline-none sm:rounded-card',
           leaving ? 'animate-dialog-out' : 'animate-sheet-in sm:animate-dialog-in',
           size === 'sm' ? 'sm:max-w-sm' : 'sm:max-w-lg',
         )}
