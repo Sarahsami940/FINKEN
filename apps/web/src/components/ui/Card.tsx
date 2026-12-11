@@ -7,7 +7,7 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 
 export function Card({ padded = true, className, children, ...rest }: CardProps) {
   return (
-    <section className={cn('rounded-card border border-line bg-surface shadow-card', padded && 'p-5 sm:p-6', className)} {...rest}>
+    <section className={cn('rise glass rounded-card border shadow-card', padded && 'p-5 sm:p-6', className)} {...rest}>
       {children}
     </section>
   );

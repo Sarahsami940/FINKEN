@@ -7,6 +7,7 @@
  */
 import { budgetAdherence, completeMonths } from './analytics';
 import { addDays, diffDays, inRange, monthRange, today } from './dates';
+import { floorToMajor } from './format';
 import { owedSummary, owedToYouKind, summarize, totalBalance } from './money';
 import { budgetPeriod, budgetSpent, budgetStatus, goalStatus } from './planning';
 import type { Account, Budget, Goal, GoalEntry, ISODate, Obligation, Recurring, Transaction } from './types';
@@ -168,7 +169,7 @@ export function safeToSpend(input: PlanningInput, options: SafeToSpendOptions = 
     },
   ];
   const amount = lines.reduce((sum, l) => (!l.included ? sum : l.key === 'available' ? sum + l.amount : sum - l.amount), 0);
-  return { until, days, lines, amount, perDay: amount > 0 ? Math.floor(amount / days) : 0, expectedIn, events };
+  return { until, days, lines, amount, perDay: amount > 0 ? floorToMajor(amount / days) : 0, expectedIn, events };
 }
 
 // ── Money Health ───────────────────────────────────────────────────────────
@@ -226,7 +227,7 @@ export function moneyHealth(input: PlanningInput, anchor: ISODate = today(), onl
             ? `${over} of ${now.length} budgets ${over === 1 ? 'is' : 'are'} over this period.`
             : 'Every budget is within its limit so far.';
     }
-    factors.push({ key: 'budgets', label: 'Budget consistency', score, note, to: '/money/budgets' });
+    factors.push({ key: 'budgets', label: 'Budget consistency', score, note, to: '/plan/budgets' });
   }
 
   // 2. Money kept: share of income left after spending over the last three full months.
@@ -243,7 +244,7 @@ export function moneyHealth(input: PlanningInput, anchor: ISODate = today(), onl
       score = clamp((rate + 0.1) / 0.3);
       note = rate >= 0 ? `You kept ${pct(rate)} of your income over the last three full months.` : `Spending was ${pct(-rate)} more than income over the last three full months.`;
     }
-    factors.push({ key: 'kept', label: 'Money kept', score, note, to: '/insights?tab=analytics' });
+    factors.push({ key: 'kept', label: 'Money kept', score, note, to: '/insights/overview' });
   }
 
   // 3. Savings progress: goals on schedule, judged by what was set aside lately.
@@ -265,7 +266,7 @@ export function moneyHealth(input: PlanningInput, anchor: ISODate = today(), onl
       score = onTrack / statuses.length;
       note = `On schedule: ${onTrack} of ${statuses.length} ${statuses.length === 1 ? 'goal' : 'goals'}, judged by what was set aside in the last three months.`;
     }
-    factors.push({ key: 'goals', label: 'Savings progress', score, note, to: '/money/goals' });
+    factors.push({ key: 'goals', label: 'Savings progress', score, note, to: '/plan/goals' });
   }
 
   // 4. Upcoming obligations: what is due in 30 days against what is available.
@@ -291,7 +292,7 @@ export function moneyHealth(input: PlanningInput, anchor: ISODate = today(), onl
       score = clamp(1 - (ratio - 0.3) / 0.7);
       note = `What is due in the next 30 days comes to ${pct(ratio)} of the money you have available.`;
     }
-    factors.push({ key: 'commitments', label: 'Upcoming obligations', score, note, to: '/money/upcoming' });
+    factors.push({ key: 'commitments', label: 'Upcoming obligations', score, note, to: '/plan/bills' });
   }
 
   // 5. Spending steadiness: how much monthly spending moves around.
@@ -308,7 +309,7 @@ export function moneyHealth(input: PlanningInput, anchor: ISODate = today(), onl
       score = clamp(1 - (cv - 0.15) / 0.45);
       note = cv <= 0.15 ? 'Monthly spending has been steady.' : `Monthly spending has typically moved by about ${pct(cv)} from month to month.`;
     }
-    factors.push({ key: 'steadiness', label: 'Spending steadiness', score, note, to: '/insights?tab=analytics' });
+    factors.push({ key: 'steadiness', label: 'Spending steadiness', score, note, to: '/insights/overview' });
   }
 
   // 6. Money owed: anything overdue, either way.
@@ -328,7 +329,7 @@ export function moneyHealth(input: PlanningInput, anchor: ISODate = today(), onl
     }
     const note = parts.length > 0 ? `${parts.join(', and ')}.` : open.length > 0 ? 'Nothing owed is overdue.' : 'Nothing is owed either way.';
     // With nothing ever recorded as owed there is nothing to measure.
-    factors.push({ key: 'owed', label: 'Money owed', score: input.obligations.length > 0 ? clamp(score) : null, note, to: '/money/people' });
+    factors.push({ key: 'owed', label: 'Money owed', score: input.obligations.length > 0 ? clamp(score) : null, note, to: '/people/everyone' });
   }
 
   const measured = factors.filter((f) => f.score !== null);

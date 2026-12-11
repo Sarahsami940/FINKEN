@@ -3,13 +3,14 @@ import { formatDay, formatDueLabel, formatRelativeDay } from '@finken/domain/dat
 import { formatMoney } from '@finken/domain/format';
 import { type ObligationPosition, obligationPosition, obligationStatus, type PersonSummary, personHistory, personSummaries } from '@finken/domain/money';
 import type { ID, ObligationKind, Person } from '@finken/domain/types';
-import { HandCoins, Mail, Pencil, Phone, Plus, Trash2, Users } from 'lucide-react';
+import { HandCoins, Mail, MessageCircle, Pencil, Phone, Plus, Trash2, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAddFlow } from '../components/money/AddFlow';
 import { LoanForm } from '../components/money/OwedForms';
 import { KIND_WORDS, ObligationEditor, ObligationSheet, PersonEditor } from '../components/money/OwedSheets';
 import { TransactionItem } from '../components/money/parts';
+import { RemindDialog } from '../components/money/RemindDialog';
 import { Button, IconButton } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
@@ -92,17 +93,17 @@ type Section = 'receivables' | 'payables' | 'loans';
 
 const SECTIONS: Record<Section, { title: string; subtitle: string; kinds: ObligationKind[]; add: string; empty: string }> = {
   receivables: {
-    title: 'To receive',
+    title: 'Owed to you',
     subtitle: 'Money other people owe you',
     kinds: ['receivable'],
-    add: 'Money to receive',
+    add: 'Money owed to you',
     empty: 'When someone owes you for work, a sale or their share of a bill, add it here to keep track.',
   },
   payables: {
-    title: 'To pay',
+    title: 'You owe',
     subtitle: 'Money you still need to pay',
     kinds: ['payable'],
-    add: 'Money to pay',
+    add: 'Money you owe',
     empty: 'When you owe a supplier or a person for something you have not paid yet, add it here.',
   },
   loans: {
@@ -163,7 +164,7 @@ export function ObligationsPage({ section }: { section: Section }) {
 
   return (
     <div>
-      <BackLink to="/money">Money</BackLink>
+      <BackLink to="/">Home</BackLink>
       <PageHeader
         title={meta.title}
         subtitle={`${meta.subtitle} in ${space.name}`}
@@ -246,7 +247,7 @@ export function PeoplePage() {
 
   return (
     <div>
-      <BackLink to="/money">Money</BackLink>
+      <BackLink to="/">Home</BackLink>
       <PageHeader
         title="People"
         subtitle={`Who owes you, and who you owe, in ${space.name}`}
@@ -305,7 +306,7 @@ export function PeoplePage() {
   );
 }
 
-type PersonAction = 'receivable' | 'payable' | 'loan' | 'edit' | 'delete' | null;
+type PersonAction = 'receivable' | 'payable' | 'loan' | 'edit' | 'delete' | 'remind' | null;
 
 export function PersonPage() {
   const { personId } = useParams();
@@ -313,7 +314,9 @@ export function PersonPage() {
   const { openDetail } = useAddFlow();
   const navigate = useNavigate();
   const toast = useToast();
-  const [action, setAction] = useState<PersonAction>(null);
+  // "Remind Ali" from Insights opens the reminder straight away.
+  const [params, setParams] = useSearchParams();
+  const [action, setAction] = useState<PersonAction>(params.get('remind') === '1' ? 'remind' : null);
   const [openId, setOpenId] = useState<ID | null>(null);
 
   const person = people.find((p) => p.id === personId);
@@ -325,7 +328,7 @@ export function PersonPage() {
   const history = useMemo(() => (person ? personHistory(person.id, obligations, transactions) : []), [person, obligations, transactions]);
   if (!space) return null;
   // Someone from another Space, or who no longer exists.
-  if (!person || !summary) return <Navigate to="/money/people" replace />;
+  if (!person || !summary) return <Navigate to="/people/everyone" replace />;
 
   const phrase = netPhrase(summary, currency);
   const open = all.filter((p) => p.state === 'open');
@@ -338,12 +341,12 @@ export function PersonPage() {
     setAction(null);
     if (!result.ok) return toast(result.error, { tone: 'error' });
     toast(`${person!.name} removed`);
-    navigate('/money/people', { replace: true });
+    navigate('/people/everyone', { replace: true });
   }
 
   return (
     <div>
-      {space.type === 'business' ? <BackLink to="/business?tab=contacts">Customers and suppliers</BackLink> : <BackLink to="/money/people">People</BackLink>}
+      {space.type === 'business' ? <BackLink to="/business?tab=contacts">Customers and suppliers</BackLink> : <BackLink to="/people/everyone">People</BackLink>}
       <header className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
         <Initial name={person.name} />
         <div className="min-w-0 flex-1 basis-56">
@@ -354,6 +357,11 @@ export function PersonPage() {
           <p className={cn('money mt-0.5 text-[15px] font-bold', phrase.tone)}>{phrase.text}</p>
         </div>
         <div className="flex items-center gap-1">
+          {summary.owesYou > 0 && (
+            <Button size="sm" variant="primary" icon={<MessageCircle className="size-4" />} onClick={() => setAction('remind')} className="mr-1">
+              Remind {person.name.split(/\s+/)[0]}
+            </Button>
+          )}
           <IconButton label={`Edit ${person.name}`} onClick={() => setAction('edit')}>
             <Pencil className="size-4" />
           </IconButton>
@@ -470,6 +478,15 @@ export function PersonPage() {
       <ObligationSheet key={openId ?? 'none'} id={openId} onClose={() => setOpenId(null)} />
       {(action === 'receivable' || action === 'payable') && <ObligationEditor kind={action} personId={person.id} onClose={() => setAction(null)} />}
       {action === 'loan' && <LoanForm personId={person.id} onClose={() => setAction(null)} />}
+      {action === 'remind' && (
+        <RemindDialog
+          person={person}
+          onClose={() => {
+            setAction(null);
+            if (params.has('remind')) setParams({}, { replace: true });
+          }}
+        />
+      )}
       {action === 'edit' && <PersonEditor person={person} spaceId={space.id} onClose={() => setAction(null)} />}
       <ConfirmDialog
         open={action === 'delete'}

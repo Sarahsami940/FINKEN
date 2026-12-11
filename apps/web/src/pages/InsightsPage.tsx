@@ -5,6 +5,7 @@ import {
   budgetAdherence,
   categoryTrends,
   dailyStats,
+  daysIn,
   monthsIn,
   recurringBreakdown,
   weekdaySpending,
@@ -13,17 +14,16 @@ import { transactionsLink } from '@finken/domain/dashboard';
 import { formatDay, formatMonth, formatMonthYear, monthRange, today } from '@finken/domain/dates';
 import { formatMoney, formatPercent } from '@finken/domain/format';
 import { DEFAULT_SAFE_OPTIONS, HEALTH_LABEL, type HealthLevel, healthChange, moneyHealth, type PlanningInput, type SafeToSpendOptions, safeToSpend } from '@finken/domain/health';
-import { buildInsights, INSIGHT_SECTIONS, type Insight, type InsightSection } from '@finken/domain/insights';
-import { inPeriod, spendingByCategory, summarize } from '@finken/domain/money';
+import { inPeriod, spendingByCategory, spendingByType, summarize } from '@finken/domain/money';
 import { colorOf } from '@finken/domain/palette';
 import { frequencyLabel } from '@finken/domain/planning';
 import type { Category, Transaction } from '@finken/domain/types';
-import { ArrowRight, Info, Lightbulb, ShieldCheck, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
+import { ChevronDown, Info, ShieldCheck, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { DonutChart } from '../components/charts/DonutChart';
+import { LineChart } from '../components/charts/LineChart';
 import { MiniBars } from '../components/charts/MiniBars';
-import { MonthlyBars } from '../components/charts/MonthlyBars';
 import { TextLink } from '../components/money/DashboardParts';
 import { CategoryIcon } from '../components/money/parts';
 import { Card, CardHeader } from '../components/ui/Card';
@@ -32,40 +32,27 @@ import { Input, Select } from '../components/ui/Field';
 import { Badge, EmptyState, PageHeader, ProgressBar, Segmented } from '../components/ui/Misc';
 import { useAppState, useSpaceData } from '../data/hooks';
 
-type Tab = 'overview' | 'analytics' | 'feed';
-const TABS: { value: Tab; label: string }[] = [
-  { value: 'overview', label: 'Overview' },
-  { value: 'analytics', label: 'Analytics' },
-  { value: 'feed', label: 'Finken noticed' },
-];
-
-const TONE: Record<Insight['tone'], string> = {
-  neutral: 'bg-accent-soft text-accent-strong',
-  positive: 'bg-positive-soft text-positive',
-  attention: 'bg-warning-soft text-warning',
-};
-
 export function InsightsPage() {
   const { space } = useSpaceData();
-  const [params, setParams] = useSearchParams();
-  const tab: Tab = TABS.some((t) => t.value === params.get('tab')) ? (params.get('tab') as Tab) : 'overview';
+  const [params] = useSearchParams();
 
-  function setTab(value: Tab) {
-    const next = new URLSearchParams();
-    if (value !== 'overview') next.set('tab', value);
-    setParams(next, { replace: true });
+  // Old links (?tab=analytics, ?tab=feed): everything is on Overview now; what Finken noticed is at the top of the app.
+  if (params.has('tab')) {
+    const next = new URLSearchParams(params);
+    next.delete('tab');
+    return <Navigate to={`/insights/overview${next.size ? `?${next}` : ''}`} replace />;
   }
 
   if (!space) return null;
   return (
     <div>
       <PageHeader title="Insights" subtitle={`What ${space.name}'s records are showing, and what to do next`} />
-      <div className="-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-        <Segmented value={tab} onChange={setTab} options={TABS} label="Insights view" />
+      {/* One page: today's position first, then the charts, with one set of filters. */}
+      {/* The charts first, for this month unless another range is chosen; then where things stand today. */}
+      <Analytics />
+      <div className="mt-8">
+        <Overview />
       </div>
-      {tab === 'overview' && <Overview onFeed={() => setTab('feed')} />}
-      {tab === 'analytics' && <Analytics />}
-      {tab === 'feed' && <Feed />}
     </div>
   );
 }
@@ -81,64 +68,14 @@ function usePlanning(): { input: PlanningInput; currency: string } {
   return { input, currency };
 }
 
-function useInsights(): Insight[] {
-  const { currency, transactions, categories, recurring, budgets, obligations, people, accounts, goals, goalEntries } = useSpaceData();
-  const now = today();
-  return useMemo(
-    () => buildInsights({ transactions, categories, recurring, budgets, obligations, people, accounts, goals, goalEntries, currency, anchor: now }),
-    [transactions, categories, recurring, budgets, obligations, people, accounts, goals, goalEntries, currency, now],
-  );
-}
-
-function Overview({ onFeed }: { onFeed: () => void }) {
-  const insights = useInsights();
+function Overview() {
   return (
     <div className="grid gap-4 xl:grid-cols-5">
       <div className="min-w-0 xl:col-span-3">
         <SafeToSpendCard />
       </div>
-      <div className="min-w-0 space-y-4 xl:col-span-2">
+      <div className="min-w-0 xl:col-span-2">
         <MoneyHealthCard />
-        <Card>
-          <CardHeader
-            title="Finken noticed"
-            subtitle={insights.length > 0 ? `${insights.length} ${insights.length === 1 ? 'thing' : 'things'} worth a look` : 'Based only on what you have recorded'}
-            action={
-              insights.length > 3 ? (
-                <button type="button" onClick={onFeed} className="inline-flex items-center gap-1 text-[13px] font-bold text-accent hover:text-accent-strong">
-                  See all <ArrowRight aria-hidden className="size-3.5" />
-                </button>
-              ) : undefined
-            }
-          />
-          {insights.length === 0 ? (
-            <EmptyState
-              icon={Lightbulb}
-              title="Nothing to point out yet"
-              message="Finken needs a little more history in this Space before it can spot patterns."
-              className="py-6"
-            />
-          ) : (
-            <ul className="space-y-4">
-              {insights.slice(0, 3).map((insight) => (
-                <li key={insight.id} className="flex gap-3.5">
-                  <span aria-hidden className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl', TONE[insight.tone])}>
-                    <Lightbulb className="size-[18px]" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-ink">{insight.title}</p>
-                    <p className="mt-0.5 text-[13px] leading-relaxed text-ink-2">{insight.detail}</p>
-                    {insight.action && (
-                      <div className="mt-1.5">
-                        <TextLink to={insight.action.to}>{insight.action.label}</TextLink>
-                      </div>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
       </div>
     </div>
   );
@@ -175,47 +112,52 @@ function SafeToSpendCard() {
         </div>
       </div>
 
-      <h3 className="mt-6 text-sm font-bold text-ink">How this is worked out</h3>
-      <ul className="mt-2 divide-y divide-line border-y border-line">
-        {safe.lines.map((line) => {
-          const adds = line.key === 'available';
-          return (
-            <li key={line.key} className={cn('flex gap-3 py-3', !line.included && 'opacity-55')}>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2">
-                  {line.optional ? (
-                    <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
-                      <input
-                        type="checkbox"
-                        checked={line.included}
-                        onChange={(e) => setOptions((o) => ({ ...o, [line.optional!]: e.target.checked }))}
-                        className="size-4 accent-[var(--color-accent)]"
-                      />
-                      {line.label}
-                    </label>
-                  ) : (
-                    <span className="text-sm font-semibold text-ink">{line.label}</span>
-                  )}
+      <details className="group mt-6">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-bold text-ink [&::-webkit-details-marker]:hidden">
+          How this is worked out
+          <ChevronDown aria-hidden className="size-4 text-ink-3 transition-transform group-open:rotate-180" />
+        </summary>
+        <ul className="mt-2 divide-y divide-line border-y border-line">
+          {safe.lines.map((line) => {
+            const adds = line.key === 'available';
+            return (
+              <li key={line.key} className={cn('flex gap-3 py-3', !line.included && 'opacity-55')}>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    {line.optional ? (
+                      <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
+                        <input
+                          type="checkbox"
+                          checked={line.included}
+                          onChange={(e) => setOptions((o) => ({ ...o, [line.optional!]: e.target.checked }))}
+                          className="size-4 accent-[var(--color-accent)]"
+                        />
+                        {line.label}
+                      </label>
+                    ) : (
+                      <span className="text-sm font-semibold text-ink">{line.label}</span>
+                    )}
+                  </span>
+                  <span className={cn('mt-0.5 block text-xs leading-relaxed text-ink-3', line.optional && 'pl-6')}>{line.explanation}</span>
                 </span>
-                <span className={cn('mt-0.5 block text-xs leading-relaxed text-ink-3', line.optional && 'pl-6')}>{line.explanation}</span>
-              </span>
-              <span className={cn('money shrink-0 text-sm font-bold', adds ? 'text-ink' : line.included && line.amount > 0 ? 'text-negative' : 'text-ink-3')}>
-                {adds ? money(line.amount) : `−${money(line.amount)}`}
-              </span>
-            </li>
-          );
-        })}
-        <li className="flex items-center justify-between gap-3 py-3">
-          <span className="text-sm font-bold text-ink">Estimated safe to spend</span>
-          <span className={cn('money text-base font-extrabold', negative ? 'text-negative' : 'text-ink')}>{negative ? `−${money(-safe.amount)}` : money(safe.amount)}</span>
-        </li>
-      </ul>
+                <span className={cn('money shrink-0 text-sm font-bold', adds ? 'text-ink' : line.included && line.amount > 0 ? 'text-negative' : 'text-ink-3')}>
+                  {adds ? money(line.amount) : `−${money(line.amount)}`}
+                </span>
+              </li>
+            );
+          })}
+          <li className="flex items-center justify-between gap-3 py-3">
+            <span className="text-sm font-bold text-ink">Estimated safe to spend</span>
+            <span className={cn('money text-base font-extrabold', negative ? 'text-negative' : 'text-ink')}>{negative ? `−${money(-safe.amount)}` : money(safe.amount)}</span>
+          </li>
+        </ul>
+      </details>
 
       {safe.expectedIn > 0 && (
         <p className="mt-4 rounded-control bg-positive-soft px-3.5 py-3 text-sm text-ink">
           <span className="money font-bold text-positive">{money(safe.expectedIn)}</span> is expected to come in before {formatDay(safe.until)}. It is not counted here until it
           actually arrives.{' '}
-          <Link to="/money/upcoming?show=in" className="font-bold text-accent hover:text-accent-strong">
+          <Link to="/plan/bills?show=in" className="font-bold text-accent hover:text-accent-strong">
             See what is expected
           </Link>
         </p>
@@ -305,87 +247,6 @@ function MoneyHealthCard() {
   );
 }
 
-// ── Finken noticed feed ────────────────────────────────────────────────────
-
-function Feed() {
-  const insights = useInsights();
-  const [section, setSection] = useState<InsightSection | 'all'>('all');
-  const present = INSIGHT_SECTIONS.filter((s) => insights.some((i) => i.section === s.value));
-  const shown = section === 'all' ? insights : insights.filter((i) => i.section === section);
-
-  if (insights.length === 0) {
-    return (
-      <Card>
-        <EmptyState
-          icon={Lightbulb}
-          title="Nothing to point out yet"
-          message="Finken only shares what your records support. Keep recording income and spending, and insights will appear here."
-        />
-      </Card>
-    );
-  }
-  return (
-    <div>
-      <div className="mb-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Insight topic">
-        {[{ value: 'all' as const, label: `All (${insights.length})` }, ...present.map((s) => ({ value: s.value, label: s.label }))].map((s) => (
-          <button
-            key={s.value}
-            type="button"
-            role="radio"
-            aria-checked={section === s.value}
-            onClick={() => setSection(s.value)}
-            className={cn(
-              'h-8 rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
-              section === s.value ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
-            )}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
-      <ul className="grid gap-4 lg:grid-cols-2">
-        {shown.map((insight) => (
-          <li key={insight.id}>
-            <Card className="flex h-full flex-col">
-              <div className="flex items-start gap-3.5">
-                <span aria-hidden className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', TONE[insight.tone])}>
-                  <Lightbulb className="size-5" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-wider text-ink-3">{INSIGHT_SECTIONS.find((s) => s.value === insight.section)?.label}</p>
-                  <p className="mt-0.5 text-[15px] font-bold text-ink">{insight.title}</p>
-                </div>
-              </div>
-              <p className="mt-3 text-sm leading-relaxed text-ink-2">{insight.detail}</p>
-              {insight.why && (
-                <p className="mt-2 text-sm leading-relaxed text-ink-2">
-                  <span className="font-semibold text-ink">Why it matters: </span>
-                  {insight.why}
-                </p>
-              )}
-              {insight.facts && insight.facts.length > 0 && (
-                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-control bg-canvas px-3.5 py-3 text-[13px]">
-                  {insight.facts.map((f) => (
-                    <div key={f.label} className="min-w-0">
-                      <dt className="truncate text-ink-3">{f.label}</dt>
-                      <dd className="money truncate font-bold text-ink">{f.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              {insight.action && (
-                <div className="mt-auto pt-3">
-                  <TextLink to={insight.action.to}>{insight.action.label}</TextLink>
-                </div>
-              )}
-            </Card>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 // ── Analytics ──────────────────────────────────────────────────────────────
 
 const ALL = 'all';
@@ -419,15 +280,19 @@ function Analytics() {
   // Adding up Spaces only makes sense when they share a currency.
   const canCombine = activeSpaces.length > 1 && currencies.size === 1;
   const allSpaces = canCombine && params.get('space') === ALL;
-  const range: AnalyticsRange = ANALYTICS_RANGES.some((r) => r.value === params.get('range')) ? (params.get('range') as AnalyticsRange) : '6m';
+  const range: AnalyticsRange = ANALYTICS_RANGES.some((r) => r.value === params.get('range')) ? (params.get('range') as AnalyticsRange) : 'month';
   const customFrom = params.get('from') ?? '';
   const customTo = params.get('to') ?? '';
   const dates = useMemo(() => analyticsRange(range, now, { from: customFrom, to: customTo }), [range, now, customFrom, customTo]);
   const [withIncome, setWithIncome] = useState<'spent' | 'both'>('both');
 
+  /** Changes the dates, for the whole page (the filters at the top and the chart's own picker). */
+  function setRange(v: AnalyticsRange) {
+    update(v === 'custom' ? { range: v, from: dates.from, to: dates.to } : { range: v === 'month' ? null : v, from: null, to: null });
+  }
+
   function update(changes: Record<string, string | null>) {
     const next = new URLSearchParams(params);
-    next.set('tab', 'analytics');
     for (const [k, v] of Object.entries(changes)) {
       if (v) next.set(k, v);
       else next.delete(k);
@@ -451,10 +316,16 @@ function Analytics() {
   const view = useMemo(() => {
     const list = inPeriod(data.transactions, dates);
     const months = monthsIn(data.transactions, dates);
+    // Within one month the chart goes day by day; over longer ranges, month by month.
+    const byDay = months.length === 1;
+    const points = byDay ? daysIn(data.transactions, dates) : months;
     return {
+      byDay,
+      points,
       totals: summarize(list),
       months,
       byCategory: spendingByCategory(list, data.categories).filter((c) => c.amount > 0),
+      byType: spendingByType(list, data.categories),
       trends: categoryTrends(data.transactions, data.categories, dates, 5, now),
       adherence: budgetAdherence(data.budgets, data.budgetTransactions, now, 6),
       recurring: recurringBreakdown(data.recurring),
@@ -488,13 +359,8 @@ function Analytics() {
             {canCombine && <option value={ALL}>All Spaces</option>}
           </Select>
         )}
-        <div className="-mx-4 max-w-[calc(100%+2rem)] overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:max-w-full sm:px-0">
-          <Segmented
-            value={range}
-            onChange={(v) => update(v === 'custom' ? { range: v, from: dates.from, to: dates.to } : { range: v === '6m' ? null : v, from: null, to: null })}
-            options={ANALYTICS_RANGES}
-            label="Date range"
-          />
+        <div className="scroll-row -mx-4 max-w-[calc(100%+2rem)] px-4 sm:mx-0 sm:max-w-full sm:px-0">
+          <Segmented value={range} onChange={setRange} options={ANALYTICS_RANGES} label="Date range" />
         </div>
         {range === 'custom' && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-ink-3">
@@ -516,7 +382,8 @@ function Analytics() {
           { label: 'Income', value: view.totals.income, to: link(dates, { type: 'income' }), tone: 'text-positive' },
           { label: 'Spent', value: view.totals.spent, to: link(dates, { type: 'expense' }) },
           { label: 'Net', value: view.totals.net, to: link(dates), tone: view.totals.net < 0 ? 'text-negative' : undefined },
-          { label: 'Typical full month spent', value: averageSpent },
+          // Only shown when the range holds a full month (not with This month).
+          ...(spentMonths.length > 0 ? [{ label: 'Typical full month spent', value: averageSpent }] : []),
         ].map((f) => {
           const body = (
             <>
@@ -544,9 +411,23 @@ function Analytics() {
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
           <ChartCard
-            title={withIncome === 'both' ? 'Income and spending by month' : 'Monthly spending'}
+            title={withIncome === 'both' ? `Income and spending by ${view.byDay ? 'day' : 'month'}` : view.byDay ? 'Daily spending' : 'Monthly spending'}
             subtitle={`${formatDay(dates.from)} – ${formatDay(dates.to)} · ${monthCount} ${monthCount === 1 ? 'month' : 'months'}`}
-            action={
+          >
+            {/* The chart's own controls: which dates, and whether income is drawn too. */}
+            <div className="-mt-1 mb-4 flex flex-wrap items-center gap-2">
+              <Select
+                aria-label="Chart dates"
+                value={range}
+                onChange={(e) => setRange(e.target.value as AnalyticsRange)}
+                className="!h-8 !w-auto !rounded-full !py-0 !pl-3 !text-xs !font-semibold"
+              >
+                {ANALYTICS_RANGES.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.value === 'custom' ? 'Custom dates…' : r.label}
+                  </option>
+                ))}
+              </Select>
               <Segmented
                 value={withIncome}
                 onChange={setWithIncome}
@@ -557,19 +438,22 @@ function Analytics() {
                 label="Chart contents"
                 className="[&>button]:h-8 [&>button]:px-2.5 [&>button]:text-xs"
               />
-            }
-          >
-            <MonthlyBars
-              data={view.months.map((m) => ({ month: m.from, income: m.income, spent: m.spent, net: m.net }))}
+            </div>
+            <LineChart
+              points={view.points.map((p, i) => {
+                const day = Number(p.from.slice(8, 10));
+                // Every day of the month so far is on the chart and labelled; on a phone, a long month shows every other day.
+                const label = view.byDay ? String(day) : view.points.length > 12 && i % 2 === 1 ? '' : formatMonth(p.from, 'short');
+                const minor = view.byDay && view.points.length > 16 && day % 2 === 0 && i !== view.points.length - 1;
+                return { label, minor, title: view.byDay ? formatDay(p.from) : formatMonthYear(p.from), income: p.income, spent: p.spent };
+              })}
               currency={currency}
               showIncome={withIncome === 'both'}
-              onSelect={(p) => {
-                const m = view.months.find((x) => x.from === p.month)!;
-                navigate(link(m, { type: withIncome === 'spent' ? 'expense' : undefined }));
-              }}
+              xTitle={view.byDay ? `Day of ${formatMonth(dates.from)}` : 'Month'}
+              onSelect={(i) => navigate(link(view.points[i], { type: withIncome === 'spent' ? 'expense' : undefined }))}
             />
-            {withIncome === 'both' && (
-              <div className="mt-4 flex gap-2 overflow-x-auto border-t border-line pt-3 text-xs [scrollbar-width:none]">
+            {withIncome === 'both' && !view.byDay && (
+              <div className="scroll-row mt-4 flex gap-2 border-t border-line pt-3 text-xs">
                 {view.months.map((m) => (
                   <span key={m.from} className="min-w-14 flex-1 text-center">
                     <span className="block text-ink-3">{formatMonth(m.from, 'short')} net</span>
@@ -610,6 +494,47 @@ function Analytics() {
             )}
           </ChartCard>
 
+          {!(active.space?.type === 'business' && !allSpaces) && view.byType.total > 0 && (
+            <ChartCard title="Needs, wants and saving" subtitle="What your spending was for, over the range" action={<TextLink to="/more/categories">Categories</TextLink>}>
+              {(() => {
+                const t = view.byType;
+                const parts = [
+                  { key: 'need', label: 'Needs', amount: t.need, color: 'var(--color-accent)' },
+                  { key: 'want', label: 'Wants', amount: t.want, color: 'var(--color-warning)' },
+                  { key: 'saving', label: 'Saving', amount: t.saving, color: 'var(--color-positive)' },
+                  { key: 'unset', label: 'No type yet', amount: t.unset, color: 'var(--color-line-strong)' },
+                ].filter((p) => p.amount > 0);
+                return (
+                  <>
+                    <div
+                      role="img"
+                      aria-label={parts.map((p) => `${p.label} ${formatPercent(p.amount / t.total)}`).join(', ')}
+                      className="flex h-3 overflow-hidden rounded-full bg-sunken"
+                    >
+                      {parts.map((p) => (
+                        <span key={p.key} className="grow-x h-full" style={{ width: `${(p.amount / t.total) * 100}%`, background: p.color }} />
+                      ))}
+                    </div>
+                    <ul className="mt-4 space-y-2.5">
+                      {parts.map((p) => (
+                        <li key={p.key} className="flex items-center gap-3 text-sm">
+                          <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: p.color }} />
+                          <span className="min-w-0 flex-1 truncate font-semibold text-ink">{p.label}</span>
+                          <span className="text-xs text-ink-3">{formatPercent(p.amount / t.total)}</span>
+                          <span className="money font-bold text-ink">{money(p.amount)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-3 text-xs leading-relaxed text-ink-3">
+                      A common guide is about half on needs, under a third on wants, and a fifth or more saved.
+                      {t.unset > 0 && ' Give each category a type in Categories to see all your spending here.'}
+                    </p>
+                  </>
+                );
+              })()}
+            </ChartCard>
+          )}
+
           <ChartCard title="Spending trends" subtitle="Your largest categories, month by month">
             {view.trends.length === 0 ? (
               <EmptyState icon={Sparkles} title="No trends yet" message="Trends appear once a category has spending in this range." className="py-6" />
@@ -646,13 +571,13 @@ function Analytics() {
             )}
           </ChartCard>
 
-          <ChartCard title="Budget adherence" subtitle="Each bar is one budget period; the dashed line is the limit" action={<TextLink to="/money/budgets">Budgets</TextLink>}>
+          <ChartCard title="Budget adherence" subtitle="Each bar is one budget period; the dashed line is the limit" action={<TextLink to="/plan/budgets">Budgets</TextLink>}>
             {view.adherence.length === 0 ? (
               <EmptyState
                 icon={Sparkles}
                 title="No budgets yet"
                 message="Set a budget to see how often you stay within it."
-                action={<TextLink to="/money/budgets">Create a budget</TextLink>}
+                action={<TextLink to="/plan/budgets">Create a budget</TextLink>}
                 className="py-6"
               />
             ) : (
@@ -680,7 +605,7 @@ function Analytics() {
             )}
           </ChartCard>
 
-          <ChartCard title="Regular payments" subtitle="Active recurring expenses, as a monthly amount" action={<TextLink to="/money/recurring">Recurring</TextLink>}>
+          <ChartCard title="Regular payments" subtitle="Active regular payments, as a monthly amount" action={<TextLink to="/plan/regular">Regular payments</TextLink>}>
             {view.recurring.items.length === 0 ? (
               <EmptyState icon={Sparkles} title="No regular payments" message="Add bills and subscriptions to see what they cost each month." className="py-6" />
             ) : (

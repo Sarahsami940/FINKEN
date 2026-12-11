@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, IconButton } from './Button';
 import { cn } from './cn';
@@ -14,6 +14,9 @@ interface ModalProps {
   size?: 'sm' | 'md';
 }
 
+/** Open dialogs, newest last. Only the top one answers Escape and keeps Tab inside it. */
+const openDialogs: HTMLElement[] = [];
+
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /** Dialog that is a centred panel on desktop and a bottom sheet on mobile. */
@@ -22,6 +25,29 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   const titleId = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // Closing plays a short exit (140ms) before the dialog leaves the page.
+  const [shown, setShown] = useState(open);
+  const [leaving, setLeaving] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reacts to open changing only
+  useEffect(() => {
+    if (open) {
+      setShown(true);
+      setLeaving(false);
+      return;
+    }
+    if (!shown) return;
+    // Without motion, leave at once.
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setShown(false);
+      return;
+    }
+    setLeaving(true);
+    const done = window.setTimeout(() => {
+      setShown(false);
+      setLeaving(false);
+    }, 140);
+    return () => window.clearTimeout(done);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -32,7 +58,11 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     const first = panel.current?.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current;
     first?.focus();
 
+    const self = panel.current;
+    if (self) openDialogs.push(self);
     const onKey = (e: KeyboardEvent) => {
+      // A dialog opened on top of this one (such as New category over Add) handles the keys instead.
+      if (openDialogs[openDialogs.length - 1] !== self) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         onCloseRef.current();
@@ -53,17 +83,24 @@ export function Modal({ open, onClose, title, description, children, footer, siz
     };
     document.addEventListener('keydown', onKey);
     return () => {
+      const at = self ? openDialogs.lastIndexOf(self) : -1;
+      if (at >= 0) openDialogs.splice(at, 1);
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
       previous?.focus?.();
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!open && !shown) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
-      <div className="absolute inset-0 animate-fade-in bg-ink/40" onClick={onClose} aria-hidden />
+    // While it fades out, a closing dialog can no longer be reached, read or clicked.
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" inert={leaving} aria-hidden={leaving || undefined}>
+      <div
+        className={cn('absolute inset-0 bg-black/40 backdrop-blur-[2px]', leaving ? 'opacity-0 transition-opacity duration-150' : 'animate-fade-in')}
+        onClick={onClose}
+        aria-hidden
+      />
       <div
         ref={panel}
         role="dialog"
@@ -71,7 +108,8 @@ export function Modal({ open, onClose, title, description, children, footer, siz
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          'relative flex max-h-[92dvh] w-full animate-sheet-in flex-col rounded-t-sheet bg-surface shadow-overlay outline-none sm:rounded-sheet',
+          'relative flex max-h-[92dvh] w-full flex-col rounded-t-sheet border border-line bg-popover shadow-overlay outline-none sm:rounded-card',
+          leaving ? 'animate-dialog-out' : 'animate-sheet-in sm:animate-dialog-in',
           size === 'sm' ? 'sm:max-w-sm' : 'sm:max-w-lg',
         )}
       >

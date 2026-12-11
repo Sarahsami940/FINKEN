@@ -1,5 +1,5 @@
 import { colorOf, PALETTE_KEYS } from '@finken/domain/palette';
-import type { Category, CategoryKind, CostType, ID } from '@finken/domain/types';
+import type { Category, CategoryKind, CostType, ID, SpendType } from '@finken/domain/types';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -7,7 +7,7 @@ import { CategoryIcon } from '../components/money/parts';
 import { Button, IconButton } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
-import { Field, Input } from '../components/ui/Field';
+import { Field, Input, Textarea } from '../components/ui/Field';
 import { CATEGORY_ICON_KEYS, iconFor } from '../components/ui/icons';
 import { EmptyState, PageHeader, Segmented } from '../components/ui/Misc';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
@@ -37,9 +37,19 @@ interface EditorProps {
   /** How many transactions use this category today. */
   used: number;
   onClose: () => void;
+  /** A new category was made (used by "+ New category" in the Add form, which then selects it). */
+  onCreated?: (category: Category) => void;
 }
 
-function CategoryEditor({ spaceId, category, kind: initialKind, used, onClose }: EditorProps) {
+/** Need, want or saving: what spending in a category is for. */
+export const SPEND_TYPE_LABEL: Record<SpendType, string> = { need: 'Need', want: 'Want', saving: 'Saving' };
+const SPEND_TYPE_HINT: Record<SpendType, string> = {
+  need: 'Things you must pay for: food, rent, bills, school, health.',
+  want: 'Nice to have: eating out, shopping, outings, trips.',
+  saving: 'Money set aside: a committee, investments, gold.',
+};
+
+export function CategoryEditor({ spaceId, category, kind: initialKind, used, onClose, onCreated }: EditorProps) {
   const toast = useToast();
   const [name, setName] = useState(category?.name ?? '');
   const [kind, setKind] = useState<CategoryKind>(category?.kind ?? initialKind);
@@ -47,8 +57,10 @@ function CategoryEditor({ spaceId, category, kind: initialKind, used, onClose }:
   const [color, setColor] = useState(category?.color ?? 'cobalt');
   const isBusiness = useAppState().spaces.find((sp) => sp.id === spaceId)?.type === 'business';
   const [costType, setCostType] = useState<CostType>(category?.costType ?? 'operating');
+  const [spendType, setSpendType] = useState<SpendType>(category?.spendType ?? 'need');
   const [subs, setSubs] = useState<SubDraft[]>(() => (category?.subcategories ?? []).map((s) => ({ key: s.id, id: s.id, name: s.name })));
   const [newSub, setNewSub] = useState('');
+  const [notes, setNotes] = useState(category?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -72,11 +84,20 @@ function CategoryEditor({ spaceId, category, kind: initialKind, used, onClose }:
       icon,
       color,
       ...(isBusiness && kind === 'expense' ? { costType } : {}),
+      ...(!isBusiness && kind === 'expense' ? { spendType } : {}),
       subcategories: all.map(({ id, name: subName }) => ({ id, name: subName })),
+      notes,
     };
-    const result = category ? store.updateCategory(category.id, draft) : store.addCategory(spaceId, draft);
-    if (!result.ok) return setError(result.error);
-    toast(category ? 'Category updated' : `${name.trim()} added`);
+    if (category) {
+      const result = store.updateCategory(category.id, draft);
+      if (!result.ok) return setError(result.error);
+      toast('Category updated');
+    } else {
+      const result = store.addCategory(spaceId, draft);
+      if (!result.ok) return setError(result.error);
+      toast(`${name.trim()} added`);
+      onCreated?.(result.category);
+    }
     onClose();
   }
 
@@ -135,6 +156,24 @@ function CategoryEditor({ spaceId, category, kind: initialKind, used, onClose }:
             </div>
           )}
 
+          {!isBusiness && kind === 'expense' && (
+            <div>
+              <p className="mb-1.5 text-[13px] font-semibold text-ink-2">What is it for?</p>
+              <Segmented
+                label="What spending in this category is for"
+                value={spendType}
+                onChange={setSpendType}
+                options={[
+                  { value: 'need', label: 'Need' },
+                  { value: 'want', label: 'Want' },
+                  { value: 'saving', label: 'Saving' },
+                ]}
+                className="flex w-full"
+              />
+              <p className="mt-1.5 text-xs text-ink-3">{SPEND_TYPE_HINT[spendType]} Insights shows how your spending splits between the three.</p>
+            </div>
+          )}
+
           {isBusiness && kind === 'expense' && (
             <div>
               <p className="mb-1.5 text-[13px] font-semibold text-ink-2">In profit and loss, this counts as</p>
@@ -152,6 +191,12 @@ function CategoryEditor({ spaceId, category, kind: initialKind, used, onClose }:
             </div>
           )}
 
+          <Field label="Note" hint="Optional. What belongs here, shown when this category is chosen.">
+            {(id) => (
+              <Textarea id={id} value={notes} maxLength={400} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Groceries and household shopping, not eating out" />
+            )}
+          </Field>
+
           <fieldset>
             <legend className="mb-2 text-[13px] font-semibold text-ink-2">Icon</legend>
             <div className="flex flex-wrap gap-1.5">
@@ -167,7 +212,7 @@ function CategoryEditor({ spaceId, category, kind: initialKind, used, onClose }:
                     onClick={() => setIcon(key)}
                     className={cn(
                       'flex size-10 items-center justify-center rounded-xl border transition-colors',
-                      active ? 'border-accent bg-accent text-white' : 'border-line text-ink-2 hover:border-line-strong',
+                      active ? 'border-accent bg-accent text-on-fill' : 'border-line text-ink-2 hover:border-line-strong',
                     )}
                   >
                     <Icon aria-hidden className="size-[18px]" />
@@ -269,7 +314,7 @@ export function CategoriesPage() {
 
   return (
     <div>
-      <BackLink to="/more">More</BackLink>
+      <BackLink to="/more">Manage</BackLink>
       <PageHeader
         title="Categories"
         subtitle={`How money is grouped in ${space.name}`}
@@ -306,10 +351,11 @@ export function CategoriesPage() {
                         <CategoryIcon icon={c.icon} color={c.color} size="sm" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-ink">{c.name}</span>
-                          {(c.subcategories.length > 0 || (space.type === 'business' && c.kind === 'expense')) && (
+                          {(c.subcategories.length > 0 || c.kind === 'expense') && (
                             <span className="block truncate text-xs text-ink-3">
                               {[
                                 space.type === 'business' && c.kind === 'expense' ? (c.costType === 'direct' ? 'Cost of goods sold' : 'Operating expense') : '',
+                                space.type !== 'business' && c.kind === 'expense' ? (c.spendType ? SPEND_TYPE_LABEL[c.spendType] : 'Type not set') : '',
                                 ...c.subcategories.map((s) => s.name),
                               ]
                                 .filter(Boolean)

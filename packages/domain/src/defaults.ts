@@ -1,5 +1,5 @@
 /** Default categories and accounts given to every new Space. */
-import type { Account, Category, CategoryKind, ID, SpaceType } from './types';
+import type { Account, Category, CategoryKind, ID, SpaceType, SpendType } from './types';
 
 type CategorySeed = [key: string, name: string, kind: CategoryKind, icon: string, color: string, subs?: string[]];
 
@@ -14,6 +14,7 @@ const PERSONAL: CategorySeed[] = [
   ['entertainment', 'Entertainment', 'expense', 'clapperboard', 'sky'],
   ['family', 'Family', 'expense', 'users', 'olive'],
   ['travel', 'Travel', 'expense', 'plane', 'teal'],
+  ['savings', 'Savings', 'expense', 'piggy-bank', 'green', ['Committee', 'Investments', 'Gold']],
   ['other', 'Other', 'expense', 'circle', 'slate'],
   ['salary', 'Salary', 'income', 'briefcase', 'green'],
   ['freelance', 'Freelance', 'income', 'laptop', 'teal'],
@@ -30,6 +31,7 @@ const FAMILY: CategorySeed[] = [
   ['transport', 'Transport', 'expense', 'car', 'cobalt', ['Fuel', 'School Van', 'Maintenance']],
   ['shopping', 'Shopping', 'expense', 'shopping-bag', 'rose'],
   ['entertainment', 'Outings', 'expense', 'clapperboard', 'sky'],
+  ['savings', 'Savings', 'expense', 'piggy-bank', 'green', ['Committee', 'Investments', 'Gold']],
   ['other', 'Other', 'expense', 'circle', 'slate'],
   ['contributions', 'Contributions', 'income', 'hand-coins', 'green'],
   ['other-income', 'Other income', 'income', 'coins', 'slate'],
@@ -62,6 +64,22 @@ const BY_TYPE: Record<SpaceType, CategorySeed[]> = {
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 /** Category IDs are `${spaceId}:${key}`, so every Space owns its own copies. */
+/** What each built-in spending category starts as; the person can change any of them. Anything else starts as a want. */
+export const SPEND_TYPES: Record<string, SpendType> = {
+  food: 'need',
+  transport: 'need',
+  bills: 'need',
+  housing: 'need',
+  health: 'need',
+  education: 'need',
+  family: 'need',
+  shopping: 'want',
+  entertainment: 'want',
+  travel: 'want',
+  other: 'want',
+  savings: 'saving',
+};
+
 /** Business categories that start as cost of goods sold; the user can change any of them. */
 const DIRECT_COSTS = new Set(['supplies']);
 
@@ -75,6 +93,7 @@ export function defaultCategories(spaceId: ID, type: SpaceType): Category[] {
     color,
     subcategories: subs.map((sub) => ({ id: `${spaceId}:${key}:${slug(sub)}`, name: sub })),
     ...(type === 'business' && kind === 'expense' ? { costType: DIRECT_COSTS.has(key) ? ('direct' as const) : ('operating' as const) } : {}),
+    ...(type !== 'business' && kind === 'expense' ? { spendType: SPEND_TYPES[key] ?? 'want' } : {}),
   }));
 }
 

@@ -19,7 +19,9 @@ export function MonthlyBars({ data, currency, showIncome = false, onSelect, clas
 
   return (
     <div className={className}>
-      <div role="img" aria-label={`Monthly overview. ${summary}`} className="flex h-44 items-end gap-2 sm:gap-4">
+      {/* A picture when it only shows; a group of buttons (each with its own figures) when the months can be clicked. */}
+      {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: the role is chosen at run time, and both group and img take a label. */}
+      <div role={onSelect ? 'group' : 'img'} aria-label={onSelect ? 'Monthly overview' : `Monthly overview. ${summary}`} className="flex h-44 items-end gap-2 sm:gap-4">
         {data.map((point, i) => {
           const latest = i === data.length - 1;
           const title = `${formatMonthYear(point.month)}\nSpent ${formatMoney(point.spent, currency)}${showIncome ? `\nIncome ${formatMoney(point.income, currency)}` : ''}`;
@@ -31,13 +33,13 @@ export function MonthlyBars({ data, currency, showIncome = false, onSelect, clas
               <span className="flex w-full flex-1 items-end justify-center gap-1">
                 {showIncome && (
                   <span
-                    className="w-full max-w-5 rounded-t-md bg-positive/25 transition-[height] duration-500 ease-out"
+                    className="grow-y w-full max-w-5 rounded-t-md bg-positive/25 transition-[height] duration-500 ease-out"
                     style={{ height: `${Math.max(2, (point.income / max) * 100)}%` }}
                   />
                 )}
                 <span
                   className={cn(
-                    'w-full rounded-t-md transition-[height,background-color] duration-500 ease-out',
+                    'grow-y w-full rounded-t-md transition-[height,background-color] duration-500 ease-out',
                     showIncome ? 'max-w-5' : 'max-w-10',
                     latest ? 'bg-accent' : 'bg-accent/25 group-hover:bg-accent/45',
                   )}
@@ -48,7 +50,14 @@ export function MonthlyBars({ data, currency, showIncome = false, onSelect, clas
           );
           const cls = 'group flex h-full min-w-0 flex-1 flex-col items-center';
           return onSelect ? (
-            <button key={point.month} type="button" title={title} onClick={() => onSelect(point)} className={cn(cls, 'rounded-lg')}>
+            <button
+              key={point.month}
+              type="button"
+              title={title}
+              aria-label={`${formatMonthYear(point.month)}: spent ${formatMoney(point.spent, currency)}${showIncome ? `, income ${formatMoney(point.income, currency)}` : ''}. Show these transactions`}
+              onClick={() => onSelect(point)}
+              className={cn(cls, 'rounded-lg')}
+            >
               {bars}
             </button>
           ) : (

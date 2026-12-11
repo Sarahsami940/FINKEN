@@ -12,7 +12,7 @@
  */
 
 export type ID = string;
-/** Calendar date in local time, formatted YYYY-MM-DD. */
+/** A calendar date, YYYY-MM-DD, with no time zone. "Today" is worked out in the user's time zone (see dates.ts). */
 export type ISODate = string;
 
 export interface User {
@@ -21,6 +21,8 @@ export interface User {
   email?: string;
   /** Guests have no account; their data exists only in this browser. */
   isGuest: boolean;
+  /** IANA time zone, such as Asia/Karachi. Decides what "today" is. Set from the device at sign-up. */
+  timeZone?: string;
 }
 
 export type SpaceType = 'personal' | 'business' | 'family' | 'other';
@@ -71,6 +73,9 @@ export interface Subcategory {
  */
 export type CostType = 'direct' | 'operating';
 
+/** What spending in a category is for: something needed, something wanted, or money set aside. */
+export type SpendType = 'need' | 'want' | 'saving';
+
 export interface Category {
   id: ID;
   spaceId: ID;
@@ -82,10 +87,14 @@ export interface Category {
   subcategories: Subcategory[];
   /** Spending categories only. Undefined is treated as operating. */
   costType?: CostType;
+  /** Spending categories only: need, want or saving. Undefined until the person (or a default) sets it. */
+  spendType?: SpendType;
+  /** What belongs here, in the person's own words. Shown when the category is chosen. */
+  notes?: string;
 }
 
 export type CategoryDraft = Pick<Category, 'name' | 'kind' | 'icon' | 'color'> &
-  Partial<Pick<Category, 'costType'>> & {
+  Partial<Pick<Category, 'costType' | 'spendType' | 'notes'>> & {
     /** Existing subcategories keep their id; new ones have none yet. */
     subcategories: { id?: ID; name: string }[];
   };
@@ -100,8 +109,12 @@ export type CategoryDraft = Pick<Category, 'name' | 'kind' | 'icon' | 'color'> &
  *                 what you lent. Never income.
  * principal_out — Money Owed leaving: money you lent, or you repaying what
  *                 you borrowed. Never spending.
+ * move_out      — Money Movement to another of your Spaces (paying yourself
+ *                 from Business into Personal, say). Never spending.
+ * move_in       — The other half of that move, in the Space the money
+ *                 arrived in. Never income. The two halves point at each other.
  */
-export type TransactionType = 'expense' | 'income' | 'transfer' | 'refund' | 'principal_in' | 'principal_out';
+export type TransactionType = 'expense' | 'income' | 'transfer' | 'refund' | 'principal_in' | 'principal_out' | 'move_out' | 'move_in';
 export type TransactionStatus = 'confirmed' | 'pending';
 
 export interface Transaction {
@@ -126,6 +139,10 @@ export interface Transaction {
   /** Refunds only: the expense being refunded, when known. */
   refundOfId?: ID;
   recurringId?: ID;
+  /** Moves between Spaces only: the Space on the other side. */
+  otherSpaceId?: ID;
+  /** Moves between Spaces only: the matching entry in the other Space. */
+  pairId?: ID;
   notes?: string;
   createdAt: string;
   updatedAt: string;
@@ -199,10 +216,12 @@ export interface Goal {
   targetDate?: ISODate;
   description: string;
   icon: string;
+  /** A category this goal is about, such as Travel for a holiday. Its page shows the money in that category since the goal began. */
+  categoryId?: ID;
   createdAt: string;
 }
 
-export type GoalDraft = Pick<Goal, 'name' | 'targetAmount' | 'description' | 'icon'> & Partial<Pick<Goal, 'targetDate'>>;
+export type GoalDraft = Pick<Goal, 'name' | 'targetAmount' | 'description' | 'icon'> & Partial<Pick<Goal, 'targetDate' | 'categoryId'>>;
 
 /**
  * Money set aside for a goal (positive) or taken back out (negative).
@@ -290,7 +309,7 @@ export type ObligationPatch = Pick<Obligation, 'title' | 'amount' | 'date'> &
 
 /** What the user fills in when recording money; the engine adds the rest. */
 export type TransactionDraft = Pick<Transaction, 'spaceId' | 'type' | 'amount' | 'date' | 'description' | 'accountId'> &
-  Partial<Pick<Transaction, 'categoryId' | 'subcategoryId' | 'toAccountId' | 'notes' | 'recurringId' | 'personId' | 'obligationId' | 'refundOfId'>>;
+  Partial<Pick<Transaction, 'categoryId' | 'subcategoryId' | 'toAccountId' | 'notes' | 'recurringId' | 'personId' | 'obligationId' | 'refundOfId' | 'otherSpaceId' | 'pairId'>>;
 
 export type SpaceDraft = Pick<Space, 'name' | 'type' | 'icon' | 'description' | 'currency'>;
 
