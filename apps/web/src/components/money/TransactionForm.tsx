@@ -263,9 +263,9 @@ export function TransactionForm({ request, onClose, shortcuts, otherActions }: T
                 setAmount(cleanAmount(e.target.value));
                 setError(null);
               }}
-              // Sized to its content so the currency prefix stays next to the digits.
-              style={{ width: `${Math.max(1, withSeparators(amount).length)}ch` }}
-              className="money min-w-[1ch] max-w-full bg-transparent text-center text-[40px] font-extrabold leading-none text-ink placeholder:text-ink-3/50 focus:outline-none"
+              // Sized to its digits (plus room for the cursor) so the currency stays next to them; left-aligned, so an empty box puts the cursor before the 0 hint, not in its middle.
+              style={{ width: `calc(${Math.max(1, withSeparators(amount).length)}ch + 3px)` }}
+              className="money min-w-[1ch] max-w-full bg-transparent text-left text-[40px] font-extrabold leading-none text-ink caret-accent placeholder:text-ink-3/50 focus:outline-none"
             />
           </div>
         </div>

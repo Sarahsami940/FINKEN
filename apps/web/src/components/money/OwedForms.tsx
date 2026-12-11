@@ -49,8 +49,8 @@ export function AmountInput({ value, onChange, currency }: { value: string; onCh
           placeholder="0"
           value={shown}
           onChange={(e) => onChange(cleanAmount(e.target.value))}
-          style={{ width: `${Math.max(1, shown.length)}ch` }}
-          className="money min-w-[1ch] max-w-full bg-transparent text-center text-[40px] font-extrabold leading-none text-ink placeholder:text-ink-3/50 focus:outline-none"
+          style={{ width: `calc(${Math.max(1, shown.length)}ch + 3px)` }}
+          className="money min-w-[1ch] max-w-full bg-transparent text-left text-[40px] font-extrabold leading-none text-ink caret-accent placeholder:text-ink-3/50 focus:outline-none"
         />
       </div>
     </div>
