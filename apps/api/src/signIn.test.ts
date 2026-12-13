@@ -315,6 +315,8 @@ describe('settings', () => {
     const base = { DATABASE_URL: 'postgres://x@localhost/x', AUTH_MODE: 'password' };
     expect(() => loadConfig({ ...base })).toThrow(/AUTH_SECRET: required when AUTH_MODE is password/);
     expect(() => loadConfig({ ...base, NODE_ENV: 'production', AUTH_SECRET: 's'.repeat(40) })).toThrow(/APP_URL: must be https[\s\S]*SMTP_URL: required[\s\S]*MAIL_FROM: required/);
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production', AUTH_SECRET: 's'.repeat(40) })).toThrow(/FIELD_KEY: required in staging and production/);
+    expect(() => loadConfig({ ...base, FIELD_KEY: 'too-short' })).toThrow(/FIELD_KEY: must be 32 random bytes/);
     expect(
       loadConfig({
         ...base,
@@ -323,6 +325,7 @@ describe('settings', () => {
         APP_URL: 'https://app.finken.pk',
         SMTP_URL: 'smtps://u:p@mail.finken.pk:465',
         MAIL_FROM: 'Finken <no-reply@finken.pk>',
+        FIELD_KEY: Buffer.alloc(32, 7).toString('base64'),
       }).AUTH_MODE,
     ).toBe('password');
   });

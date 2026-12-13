@@ -15,7 +15,8 @@
     "dev:memory:sign-in": "node --import tsx scripts/dev-memory.ts --sign-in",
     "db:reconcile": "node --env-file-if-exists=.env --import tsx src/reconcile.ts",
     "db:restore-check": "node --env-file-if-exists=.env --import tsx src/restore.ts",
-    "beta": "node --env-file-if-exists=.env --import tsx src/beta.ts"
+    "beta": "node --env-file-if-exists=.env --import tsx src/beta.ts",
+    "db:encrypt-fields": "node --env-file-if-exists=.env --import tsx src/encryptFields.ts"
   },
   "dependencies": {
     "@finken/domain": "*",

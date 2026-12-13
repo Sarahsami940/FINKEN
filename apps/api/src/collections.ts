@@ -4,6 +4,8 @@
  * (packages/domain/src/types.ts), so they can never disagree.
  */
 
+import { open } from './fieldCrypto';
+
 export type FieldKind = 'text' | 'money' | 'int' | 'num' | 'bool' | 'date' | 'json';
 
 export interface Field {
@@ -19,6 +21,8 @@ export interface Field {
   max?: number;
   /** Stored when the app leaves the field out, for columns that cannot be empty. */
   fallback?: string | boolean;
+  /** Free text that can say who someone is or what money was for: stored encrypted (fieldCrypto.ts). */
+  sealed?: boolean;
 }
 
 export interface CollectionSpec {
@@ -35,6 +39,7 @@ const req = (f: Field): Field => ({ ...f, required: true });
 const id = (key: string, col: string) => text(key, col, { max: 100 });
 const money = (key: string, col: string) => ({ key, col, kind: 'money' as const });
 const date = (key: string, col: string) => ({ key, col, kind: 'date' as const });
+const sealed = (f: Field): Field => ({ ...f, sealed: true });
 
 const FREQUENCIES = ['weekly', 'monthly', 'quarterly', 'yearly'] as const;
 
@@ -49,7 +54,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
       req(text('name', 'name', { max: 80 })),
       req(text('type', 'type', { oneOf: ['personal', 'business', 'family', 'other'] })),
       text('icon', 'icon', { max: 40, fallback: '' }),
-      text('description', 'description', { max: 500, fallback: '' }),
+      sealed(text('description', 'description', { max: 500, fallback: '' })),
       req(text('currency', 'currency', { max: 3 })),
       req(text('status', 'status', { oneOf: ['active', 'archived'] })),
     ],
@@ -77,7 +82,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
       { key: 'subcategories', col: 'subcategories', kind: 'json', required: true },
       text('costType', 'cost_type', { oneOf: ['direct', 'operating'] }),
       text('spendType', 'spend_type', { oneOf: ['need', 'want', 'saving'] }),
-      text('notes', 'notes', { max: 400 }),
+      sealed(text('notes', 'notes', { max: 400 })),
     ],
   },
   people: {
@@ -85,10 +90,10 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
     table: 'people',
     fields: [
       ...inSpace,
-      req(text('name', 'name', { max: 80 })),
-      text('phone', 'phone', { max: 40 }),
-      text('email', 'email', { max: 200 }),
-      text('notes', 'notes', { max: 2000 }),
+      sealed(req(text('name', 'name', { max: 80 }))),
+      sealed(text('phone', 'phone', { max: 40 })),
+      sealed(text('email', 'email', { max: 200 })),
+      sealed(text('notes', 'notes', { max: 2000 })),
       text('role', 'role', { oneOf: ['customer', 'supplier', 'lender', 'other'] }),
     ],
   },
@@ -99,7 +104,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
       ...inSpace,
       req(text('kind', 'kind', { oneOf: ['receivable', 'payable', 'lent', 'borrowed'] })),
       req(id('personId', 'person_id')),
-      req(text('title', 'title', { max: 120 })),
+      sealed(req(text('title', 'title', { max: 120 }))),
       req(money('amount', 'amount')),
       req(text('currency', 'currency', { max: 3 })),
       req(date('date', 'date')),
@@ -108,7 +113,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
       { key: 'interestRate', col: 'interest_rate', kind: 'num' },
       money('instalmentAmount', 'instalment_amount'),
       text('instalmentFrequency', 'instalment_frequency', { oneOf: FREQUENCIES }),
-      text('notes', 'notes', { max: 2000 }),
+      sealed(text('notes', 'notes', { max: 2000 })),
       date('snoozedUntil', 'snoozed_until'),
       req(text('status', 'status', { oneOf: ['open', 'cancelled'] })),
     ],
@@ -118,7 +123,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
     table: 'recurring',
     fields: [
       ...inSpace,
-      req(text('name', 'name', { max: 80 })),
+      sealed(req(text('name', 'name', { max: 80 }))),
       req(money('amount', 'amount')),
       req(text('type', 'type', { oneOf: ['expense', 'income'] })),
       id('categoryId', 'category_id'),
@@ -145,7 +150,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
       id('categoryId', 'category_id'),
       id('subcategoryId', 'subcategory_id'),
       req(date('date', 'date')),
-      text('description', 'description', { max: 200, fallback: '' }),
+      sealed(text('description', 'description', { max: 200, fallback: '' })),
       req(id('accountId', 'account_id')),
       id('toAccountId', 'to_account_id'),
       id('personId', 'person_id'),
@@ -154,7 +159,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
       id('recurringId', 'recurring_id'),
       id('otherSpaceId', 'other_space_id'),
       id('pairId', 'pair_id'),
-      text('notes', 'notes', { max: 2000 }),
+      sealed(text('notes', 'notes', { max: 2000 })),
       req(text('status', 'status', { oneOf: ['confirmed', 'pending'] })),
     ],
   },
@@ -180,7 +185,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
       req(text('name', 'name', { max: 80 })),
       req(money('targetAmount', 'target_amount')),
       date('targetDate', 'target_date'),
-      text('description', 'description', { max: 500, fallback: '' }),
+      sealed(text('description', 'description', { max: 500, fallback: '' })),
       text('icon', 'icon', { max: 40, fallback: '' }),
       id('categoryId', 'category_id'),
     ],
@@ -188,7 +193,7 @@ export const COLLECTIONS: Record<CollectionName, CollectionSpec> = {
   goalEntries: {
     name: 'goalEntries',
     table: 'goal_entries',
-    fields: [...inSpace, req(id('goalId', 'goal_id')), req(money('amount', 'amount')), req(date('date', 'date')), text('note', 'note', { max: 500 })],
+    fields: [...inSpace, req(id('goalId', 'goal_id')), req(money('amount', 'amount')), req(date('date', 'date')), sealed(text('note', 'note', { max: 500 }))],
   },
 };
 
@@ -228,7 +233,7 @@ export function toRecord(spec: CollectionSpec, row: Record<string, unknown>): Re
   for (const f of spec.fields) {
     const v = row[f.col];
     if (v === null || v === undefined) continue;
-    out[f.key] = f.kind === 'money' || f.kind === 'int' || f.kind === 'num' ? Number(v) : v;
+    out[f.key] = f.kind === 'money' || f.kind === 'int' || f.kind === 'num' ? Number(v) : f.sealed ? open(spec.table, f.col, row.id as string, v) : v;
   }
   if (spec.name === 'spaces') out.ownerId = row.owner_id;
   for (const a of AUDIT_FIELDS) {

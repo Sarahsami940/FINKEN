@@ -18,6 +18,7 @@ import { z } from 'zod';
 import type { AuthUser } from './auth';
 import { COLLECTION_NAMES, COLLECTIONS, type CollectionName, type CollectionSpec, type Field, selectList, toRecord } from './collections';
 import type { Db } from './db';
+import { seal } from './fieldCrypto';
 
 export type Role = 'owner' | 'editor' | 'accountant' | 'viewer';
 type Rec = Record<string, unknown> & { id: string };
@@ -60,7 +61,11 @@ function fieldSchema(f: Field): z.ZodType {
 const schemas = Object.fromEntries(
   COLLECTION_NAMES.map((name) => {
     const shape: Record<string, z.ZodType> = { id: z.string().min(1).max(100), createdAt: z.string().optional() };
-    for (const f of COLLECTIONS[name].fields) shape[f.key] = f.required ? fieldSchema(f) : fieldSchema(f).optional().nullable();
+    for (const f of COLLECTIONS[name].fields) {
+      // The database cannot see inside encrypted text, so a required name or title is checked for being blank here.
+      const schema = f.sealed && f.required ? (fieldSchema(f) as z.ZodString).refine((v) => v.trim().length > 0, 'cannot be blank.') : fieldSchema(f);
+      shape[f.key] = f.required ? schema : schema.optional().nullable();
+    }
     // Unknown keys (audit fields, ownerId) are dropped: the server sets those.
     return [name, z.object(shape)];
   }),
@@ -207,7 +212,12 @@ async function upsert(tx: Db, user: AuthUser, spec: CollectionSpec, items: Rec[]
       return `$${params.length}${c}`;
     };
     const rows = chunk.map((item) => {
-      const values = [p(item.id), ...spec.fields.map((f) => p(f.kind === 'json' ? JSON.stringify(item[f.key] ?? []) : (item[f.key] ?? f.fallback ?? null), cast(f)))];
+      const value = (f: Field) => {
+        if (f.kind === 'json') return JSON.stringify(item[f.key] ?? []);
+        const v = item[f.key] ?? f.fallback ?? null;
+        return f.sealed ? seal(spec.table, f.col, item.id, v) : v;
+      };
+      const values = [p(item.id), ...spec.fields.map((f) => p(value(f), cast(f)))];
       if (ownerCols.length) values.push(p(user.id));
       // A record made offline keeps the time it was made, but never a time in the future.
       const created = typeof item.createdAt === 'string' && !Number.isNaN(Date.parse(item.createdAt)) ? item.createdAt : null;

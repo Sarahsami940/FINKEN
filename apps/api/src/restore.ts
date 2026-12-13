@@ -14,6 +14,7 @@
 import { COLLECTION_NAMES, COLLECTIONS } from './collections';
 import { loadConfig } from './config';
 import { connect, type Db } from './db';
+import { useFieldKey } from './fieldCrypto';
 import { type ReconcileReport, reconcile } from './reconcile';
 import { startedAs } from './runAs';
 
@@ -70,7 +71,9 @@ export async function checkRestore(restored: Db, source?: Db): Promise<RestoreCh
 }
 
 if (startedAs('restore')) {
-  const restored = connect(loadConfig().DATABASE_URL);
+  const config = loadConfig();
+  useFieldKey(config.FIELD_KEY);
+  const restored = connect(config.DATABASE_URL);
   const source = process.env.SOURCE_DATABASE_URL ? connect(process.env.SOURCE_DATABASE_URL) : undefined;
   try {
     const result = await checkRestore(restored, source);

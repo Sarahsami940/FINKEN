@@ -42,6 +42,8 @@ Finken holds a person's whole financial picture: balances, spending, debts, who 
 | Feedback | 10 an hour | user id |
 | Usage counts | 30 | user id |
 
+**Encrypted fields.** The free text of records is stored encrypted with AES-256-GCM (`apps/api/src/fieldCrypto.ts`): transaction descriptions and notes; people's names, phone numbers, emails and notes; titles and notes of money owed; names of recurring payments; Space and goal descriptions; category and goal-entry notes. The key (`FIELD_KEY`) lives only in the server's settings file, never in the database, so a copy of the database or a backup on its own shows none of that text. Each value is bound to its table, column and record, so it cannot be copied elsewhere. Amounts, dates, categories, account and Space names, and links between records stay readable to the server, which checks the money rules on them. This is not end-to-end encryption: the running server can read these fields, and has to, to send them to the people in each Space. Records saved before encryption are sealed by `node dist/encryptFields.js`, which `scripts/deploy.sh` runs after every deploy (`fieldCrypto.test.ts`).
+
 **Pushed reminders** go only to addresses at the real push services (`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.notify.windows.com`, `*.push.apple.com`). Anything else is refused when a device registers, so nobody can make Finken's server send requests to an address of their choosing. Messages are signed with the VAPID key and encrypted for the device.
 
 Over a limit, the answer is `429` with `Retry-After`, and nothing is done. The counts live in each API process: with several instances, each keeps its own, so move them to a shared store before running more than a few.

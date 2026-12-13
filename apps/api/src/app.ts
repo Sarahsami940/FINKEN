@@ -9,6 +9,7 @@ import { type BetaAccess, betaAccess, countError, joinBeta, markSeen, recordUsag
 import { isCollection } from './collections';
 import type { Config } from './config';
 import type { Db } from './db';
+import { useFieldKey } from './fieldCrypto';
 import { logMailer, type Mailer, smtpMailer, spaceInviteEmail } from './mail';
 import { Metrics } from './metrics';
 import { allowedEndpoint, PUSH_HOSTS, pushToUsers, removeSubscription, type Sender, Subscription, saveSubscription, webPushSender } from './push';
@@ -35,7 +36,7 @@ import { SignInError, SignInService } from './signIn';
 export interface AppDeps {
   db: Db;
   config: Pick<Config, 'NODE_ENV' | 'LOG_LEVEL' | 'AUTH_MODE'> &
-    Partial<Pick<Config, 'AUTH_SECRET' | 'APP_URL' | 'SMTP_URL' | 'MAIL_FROM' | 'PLANS'>> &
+    Partial<Pick<Config, 'AUTH_SECRET' | 'APP_URL' | 'SMTP_URL' | 'MAIL_FROM' | 'PLANS' | 'FIELD_KEY'>> &
     Partial<
       Pick<
         Config,
@@ -168,6 +169,7 @@ function cookieValue(header: string | undefined, name: string): string | null {
 const DevIdentity = z.object({ subject: z.string().min(1).max(200), email: z.email().optional(), name: z.string().max(80).optional() });
 
 export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts = PUSH_HOSTS, mailer, push }: AppDeps) {
+  useFieldKey(config.FIELD_KEY);
   const sender: Sender | null =
     push ??
     (config.VAPID_PUBLIC_KEY && config.VAPID_PRIVATE_KEY && config.VAPID_SUBJECT

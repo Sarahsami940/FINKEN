@@ -46,6 +46,14 @@ else
   rm -f "release/finken-$R.tar.gz"
 fi
 
+if ! sudo grep -q '^FIELD_KEY=' "$ENV_FILE"; then
+  say "Making the key that encrypts people's records (once)"
+  printf '\n# Encrypts the free text of records in the database. Keep a copy somewhere safe: without it they cannot be read.\nFIELD_KEY=%s\n' "$(openssl rand -base64 32)" | sudo tee -a "$ENV_FILE" >/dev/null
+  echo "Added FIELD_KEY to $ENV_FILE."
+  echo "IMPORTANT: copy it to a password manager now (sudo grep FIELD_KEY $ENV_FILE)."
+  echo "If the server and that file are lost, encrypted fields cannot be read from a backup without it."
+fi
+
 say "Updating the database (changes only ever add, so the running version keeps working)"
 (cd "$DEST/apps/api" && sudo -u finken "$NODE_BIN/node" --env-file="$ENV_FILE" dist/migrate.js)
 
@@ -72,6 +80,9 @@ if [ -z "$ready" ]; then
   exit 1
 fi
 echo "Finken $R is running."
+
+say "Encrypting records saved before encryption (only the first time; quick afterwards)"
+(cd "$DEST/apps/api" && sudo -u finken "$NODE_BIN/node" --env-file="$ENV_FILE" dist/encryptFields.js)
 
 say "Tidying old versions (keeping the last $KEEP)"
 cur=$(readlink -f "$BASE/current")

@@ -42,6 +42,15 @@ const Config = z
     BETA_ACCESS: z.enum(['invite', 'open']).optional(),
     /** on: each person's plan (Free, Plus, Business) decides a few features. off (the default, for the beta): everything is included. */
     PLANS: z.enum(['on', 'off']).default('off'),
+    /**
+     * Encrypts the free text of people's records in the database (fieldCrypto.ts): 32 random bytes,
+     * base64 (openssl rand -base64 32). Required in staging and production. Keep a copy somewhere
+     * safe outside the server: without it, those fields can never be read again.
+     */
+    FIELD_KEY: z
+      .string()
+      .refine((v) => Buffer.from(v.trim(), 'base64').length === 32, 'must be 32 random bytes, base64 (openssl rand -base64 32)')
+      .optional(),
     /** Reminders sent to devices (Web Push). Make a pair with: npx web-push generate-vapid-keys */
     VAPID_PUBLIC_KEY: z.string().min(40).optional(),
     VAPID_PRIVATE_KEY: z.string().min(20).optional(),
@@ -54,6 +63,7 @@ const Config = z
   .superRefine((c, ctx) => {
     const problem = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
     const live = c.NODE_ENV === 'staging' || c.NODE_ENV === 'production';
+    if (live && !c.FIELD_KEY) problem('FIELD_KEY', 'required in staging and production, so records are stored encrypted');
     if (c.AUTH_MODE === 'password') {
       if (!c.AUTH_SECRET) problem('AUTH_SECRET', 'required when AUTH_MODE is password');
       if (live && !c.APP_URL.startsWith('https://')) problem('APP_URL', 'must be https in staging and production');

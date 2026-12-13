@@ -46,6 +46,7 @@ describe('config', () => {
         AUTH_ISSUER: 'https://id.example.com/',
         AUTH_AUDIENCE: 'finken',
         AUTH_JWKS_URL: 'https://id.example.com/keys',
+        FIELD_KEY: Buffer.alloc(32, 7).toString('base64'),
       }).AUTH_MODE,
     ).toBe('oidc');
   });

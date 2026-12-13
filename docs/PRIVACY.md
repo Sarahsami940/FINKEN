@@ -14,6 +14,8 @@ What Finken keeps about people, why, for how long, and how they get a copy or ha
 | Spaces and everything in them: accounts, categories, transactions, money owed, people they record, recurring items, budgets, goals | The Space tables | It is the service |
 | Who changed each record and when | Columns on each record | Change history, sync and conflict handling |
 | A copy on their device | The browser (IndexedDB) | Opening instantly and working offline |
+
+In the database, the free text of records (descriptions, notes, and the names, phone numbers and emails of people they add) is stored encrypted, with a key kept apart from the database and its backups ([SECURITY.md](SECURITY.md)).
 | Request logs | The host's log store | Running and fixing the service. Only request ids, routes, status codes, timings and internal user ids; never amounts, descriptions, names, emails, tokens or IP addresses |
 | Error reports from the app | Logs | Fixing bugs. Only the error message and the page; never records or anything typed |
 | Devices that asked for reminders | `push_subscriptions` table | Sending the daily reminder. The browser's push address and encryption keys, removed when the person turns reminders off, logs out, deletes the account, or the push service says the device is gone |

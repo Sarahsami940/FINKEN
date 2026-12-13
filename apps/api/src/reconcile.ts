@@ -18,6 +18,7 @@ import { forgetOldUsage, recordReconciliation } from './beta';
 import { COLLECTION_NAMES, COLLECTIONS, type CollectionName } from './collections';
 import { loadConfig } from './config';
 import { connect, type Db } from './db';
+import { useFieldKey } from './fieldCrypto';
 import { checkMoneyRules, LINKS, loadSpaces } from './records';
 import { startedAs } from './runAs';
 
@@ -99,7 +100,9 @@ export async function reconcile(db: Db, clock: () => Date = () => new Date()): P
 
 // Run directly: npm run db:reconcile (nightly: node dist/reconcile.js). Exits 1 when anything is wrong.
 if (startedAs('reconcile')) {
-  const db = connect(loadConfig().DATABASE_URL);
+  const config = loadConfig();
+  useFieldKey(config.FIELD_KEY);
+  const db = connect(config.DATABASE_URL);
   try {
     const report = await reconcile(db);
     // The nightly job's one write: forgetting whose deleted accounts were, once backups no longer hold them.

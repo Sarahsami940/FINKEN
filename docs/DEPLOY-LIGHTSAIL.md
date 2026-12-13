@@ -87,6 +87,9 @@ SMTP_URL=smtps://SMTP_USERNAME:SMTP_PASSWORD@email-smtp.REGION.amazonaws.com:465
 MAIL_FROM="Finken <no-reply@finken.example.com>"
 BETA_ACCESS=invite
 PLANS=off
+# Encrypts the free text of records. scripts/deploy.sh adds one the first time if it is missing.
+# Keep a copy in a password manager: without it those fields cannot be read, even from a backup.
+FIELD_KEY=PASTE_THE_OUTPUT_OF_openssl_rand_-base64_32
 ```
 
 Only root can change it, and only Finken's user can read it:
