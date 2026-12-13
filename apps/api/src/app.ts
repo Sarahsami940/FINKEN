@@ -10,6 +10,7 @@ import { isCollection } from './collections';
 import type { Config } from './config';
 import type { Db } from './db';
 import { useFieldKey } from './fieldCrypto';
+import { registerNexolAdmin } from './nexolAdmin';
 import { logMailer, type Mailer, smtpMailer, spaceInviteEmail } from './mail';
 import { Metrics } from './metrics';
 import { allowedEndpoint, PUSH_HOSTS, pushToUsers, removeSubscription, type Sender, Subscription, saveSubscription, webPushSender } from './push';
@@ -44,6 +45,8 @@ export interface AppDeps {
         | 'AUTH_AUDIENCE'
         | 'AUTH_JWKS_URL'
         | 'AUTH_DEV_SECRET'
+        | 'NEXOL_ADMIN_PUBLIC_KEY_BASE64'
+        | 'NEXOL_ADMIN_ORIGINS'
         | 'RATE_LIMIT_PER_MINUTE'
         | 'METRICS_TOKEN'
         | 'VAPID_PUBLIC_KEY'
@@ -334,6 +337,16 @@ export function buildApp({ db, config, verify, limits = {}, logStream, pushHosts
       return reply.code(503).send({ status: 'unavailable' });
     }
   });
+
+  // ── Nexol's central admin panel (read-only; off unless its public key is set) ──
+  if (config.NEXOL_ADMIN_PUBLIC_KEY_BASE64) {
+    registerNexolAdmin(app, {
+      db,
+      publicKeyBase64: config.NEXOL_ADMIN_PUBLIC_KEY_BASE64,
+      origins: (config.NEXOL_ADMIN_ORIGINS ?? '').split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean),
+      plansOn: config.PLANS === 'on',
+    });
+  }
 
   const REASONS: Record<number, string> = { 400: 'shape', 403: 'permission', 409: 'conflict', 422: 'money_rules' };
   app.setErrorHandler((err: Error, req, reply) => {

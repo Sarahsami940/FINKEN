@@ -51,6 +51,10 @@ const Config = z
       .string()
       .refine((v) => Buffer.from(v.trim(), 'base64').length === 32, 'must be 32 random bytes, base64 (openssl rand -base64 32)')
       .optional(),
+    /** Nexol's admin panel may read account facts and counts (nexolAdmin.ts). Its access-token PUBLIC key, base64 PEM (Nexol's JWT_PUBLIC_KEY_BASE64). Without it, those routes do not exist. */
+    NEXOL_ADMIN_PUBLIC_KEY_BASE64: z.string().min(100).optional(),
+    /** Browser origins allowed to call them, comma-separated, such as https://admin.nexol.systems */
+    NEXOL_ADMIN_ORIGINS: z.string().optional(),
     /** Reminders sent to devices (Web Push). Make a pair with: npx web-push generate-vapid-keys */
     VAPID_PUBLIC_KEY: z.string().min(40).optional(),
     VAPID_PRIVATE_KEY: z.string().min(20).optional(),
