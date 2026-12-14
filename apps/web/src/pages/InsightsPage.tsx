@@ -21,11 +21,11 @@ import type { Category, Transaction } from '@finken/domain/types';
 import { ChevronDown, Info, ShieldCheck, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { DonutChart } from '../components/charts/DonutChart';
 import { LineChart } from '../components/charts/LineChart';
 import { MiniBars } from '../components/charts/MiniBars';
 import { TextLink } from '../components/money/DashboardParts';
 import { CategoryIcon } from '../components/money/parts';
+import { SpendTypesCard, WhereItWentCard } from '../components/money/SpendingCards';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
 import { Input, Select } from '../components/ui/Field';
@@ -284,7 +284,7 @@ function Analytics() {
   const customFrom = params.get('from') ?? '';
   const customTo = params.get('to') ?? '';
   const dates = useMemo(() => analyticsRange(range, now, { from: customFrom, to: customTo }), [range, now, customFrom, customTo]);
-  const [withIncome, setWithIncome] = useState<'spent' | 'both'>('both');
+  const [withIncome, setWithIncome] = useState<'spent' | 'both'>('spent');
 
   /** Changes the dates, for the whole page (the filters at the top and the chart's own picker). */
   function setRange(v: AnalyticsRange) {
@@ -343,10 +343,6 @@ function Analytics() {
   const spentMonths = view.months.filter((m) => m.spent > 0 && m.to < now && m.from === monthRange(m.from).from && m.to === monthRange(m.from).to);
   const averageSpent = spentMonths.length ? spentMonths.reduce((s, m) => s + m.spent, 0) / spentMonths.length : 0;
   const hasData = view.totals.count > 0;
-  const total = view.byCategory.reduce((s, c) => s + c.amount, 0);
-  const segments = view.byCategory.slice(0, 6).map((c) => ({ key: c.categoryId ?? 'none', label: `${c.name}: ${money(c.amount)}`, value: c.amount, color: colorOf(c.color).fg }));
-  const rest = view.byCategory.slice(6).reduce((s, c) => s + c.amount, 0);
-  if (rest > 0) segments.push({ key: 'rest', label: `Everything else: ${money(rest)}`, value: rest, color: '#c9c5ba' });
   const maxWeekday = Math.max(1, ...view.weekdays.map((w) => w.average));
   const busiest = view.weekdays.reduce((a, b) => (b.average > a.average ? b : a), view.weekdays[0]);
 
@@ -432,8 +428,8 @@ function Analytics() {
                 value={withIncome}
                 onChange={setWithIncome}
                 options={[
-                  { value: 'both', label: 'With income' },
                   { value: 'spent', label: 'Spending' },
+                  { value: 'both', label: 'With income' },
                 ]}
                 label="Chart contents"
                 className="[&>button]:h-8 [&>button]:px-2.5 [&>button]:text-xs"
@@ -464,75 +460,15 @@ function Analytics() {
             )}
           </ChartCard>
 
-          <ChartCard title="Where it went" subtitle="Spending by category over the range">
-            {view.byCategory.length === 0 ? (
-              <EmptyState icon={Sparkles} title="No spending in this range" message="Expenses are grouped here by category." className="py-6" />
-            ) : (
-              <div className="grid items-center gap-6 sm:grid-cols-[auto_1fr]">
-                <div className="flex justify-center">
-                  <DonutChart segments={segments} label="Spending by category">
-                    <span className="text-xs font-semibold text-ink-3">Spent</span>
-                    <span className="money text-lg font-extrabold text-ink">{formatMoney(total, currency, { compact: true })}</span>
-                  </DonutChart>
-                </div>
-                <ul className="min-w-0 space-y-2.5">
-                  {view.byCategory.slice(0, 7).map((c) => (
-                    <li key={c.categoryId ?? 'none'}>
-                      <Link
-                        to={link(dates, { type: 'expense', category: allSpaces ? undefined : c.categoryId })}
-                        className="flex items-center gap-3 rounded-lg text-sm hover:text-accent"
-                      >
-                        <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: colorOf(c.color).fg }} />
-                        <span className="min-w-0 flex-1 truncate font-semibold text-ink">{c.name}</span>
-                        <span className="text-xs text-ink-3">{formatPercent(c.amount / total)}</span>
-                        <span className="money font-bold text-ink">{money(c.amount)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </ChartCard>
+          <WhereItWentCard
+            byCategory={view.byCategory}
+            currency={currency}
+            subtitle="Spending by category over the range"
+            linkFor={(category) => link(dates, { type: 'expense', category: allSpaces ? undefined : category })}
+          />
 
           {!(active.space?.type === 'business' && !allSpaces) && view.byType.total > 0 && (
-            <ChartCard title="Needs, wants and saving" subtitle="What your spending was for, over the range" action={<TextLink to="/more/categories">Categories</TextLink>}>
-              {(() => {
-                const t = view.byType;
-                const parts = [
-                  { key: 'need', label: 'Needs', amount: t.need, color: 'var(--color-accent)' },
-                  { key: 'want', label: 'Wants', amount: t.want, color: 'var(--color-warning)' },
-                  { key: 'saving', label: 'Saving', amount: t.saving, color: 'var(--color-positive)' },
-                  { key: 'unset', label: 'No type yet', amount: t.unset, color: 'var(--color-line-strong)' },
-                ].filter((p) => p.amount > 0);
-                return (
-                  <>
-                    <div
-                      role="img"
-                      aria-label={parts.map((p) => `${p.label} ${formatPercent(p.amount / t.total)}`).join(', ')}
-                      className="flex h-3 overflow-hidden rounded-full bg-sunken"
-                    >
-                      {parts.map((p) => (
-                        <span key={p.key} className="grow-x h-full" style={{ width: `${(p.amount / t.total) * 100}%`, background: p.color }} />
-                      ))}
-                    </div>
-                    <ul className="mt-4 space-y-2.5">
-                      {parts.map((p) => (
-                        <li key={p.key} className="flex items-center gap-3 text-sm">
-                          <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: p.color }} />
-                          <span className="min-w-0 flex-1 truncate font-semibold text-ink">{p.label}</span>
-                          <span className="text-xs text-ink-3">{formatPercent(p.amount / t.total)}</span>
-                          <span className="money font-bold text-ink">{money(p.amount)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="mt-3 text-xs leading-relaxed text-ink-3">
-                      A common guide is about half on needs, under a third on wants, and a fifth or more saved.
-                      {t.unset > 0 && ' Give each category a type in Categories to see all your spending here.'}
-                    </p>
-                  </>
-                );
-              })()}
-            </ChartCard>
+            <SpendTypesCard byType={view.byType} currency={currency} subtitle="What your spending was for, over the range" />
           )}
 
           <ChartCard title="Spending trends" subtitle="Your largest categories, month by month">

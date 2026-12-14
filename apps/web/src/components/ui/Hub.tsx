@@ -45,6 +45,7 @@ export function Hub({ title, subtitle, tabs }: { title: string; subtitle?: strin
               key={t.to}
               to={t.to}
               replace
+              data-tour={`tab-${t.to}`}
               className={({ isActive }) =>
                 cn(
                   'relative z-10 flex h-9 items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors duration-200',

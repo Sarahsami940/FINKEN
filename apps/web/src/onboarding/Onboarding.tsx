@@ -3,6 +3,7 @@ import { CURRENCIES, DEFAULT_CURRENCY } from '@finken/domain/format';
 import type { SpaceType } from '@finken/domain/types';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Coach, type TourStep } from '../components/tour/Tour';
 import { Button } from '../components/ui/Button';
 import { cn } from '../components/ui/cn';
 import { Field, Input, Select } from '../components/ui/Field';
@@ -25,6 +26,40 @@ function Wordmark({ className }: { className?: string }) {
   );
 }
 
+/** Fink's tip on a sign-in screen: shown the first time the screen opens on this device. */
+type CoachTip = Pick<TourStep, 'id' | 'title' | 'body' | 'pose'>;
+
+const WELCOME_TOUR: TourStep[] = [
+  {
+    id: 'hello',
+    pose: 'wave',
+    title: "Hi, I'm Fink!",
+    body: "I'm Finken's little finch, and I'll be your guide. Finken keeps your income, spending and bills in one calm place. Let me show you how to get in.",
+  },
+  { id: 'start', target: 'start', title: 'New here?', body: 'Tap Get Started to create your free account. It takes under a minute.' },
+  { id: 'login', target: 'login', title: 'Already have an account?', body: 'Log in, and everything you recorded on your other devices is here too.' },
+  { id: 'try', target: 'try', optional: true, title: 'Just looking?', body: 'Try Finken with sample data. No account needed.' },
+];
+
+const TIPS = {
+  register: {
+    id: 'register',
+    title: 'Create your account',
+    body: 'Your name, your email and a password. A few unrelated words make a strong password that is easy to remember.',
+  },
+  login: {
+    id: 'login',
+    title: 'Welcome back!',
+    body: 'Log in with your email and password. If you have forgotten it, tap “Forgot your password?” and we will email you a link.',
+  },
+  firstSpace: {
+    id: 'first-space',
+    pose: 'cheer',
+    title: 'Your first Space',
+    body: 'A Space keeps one part of your money together: just you, your family, or a business. Pick one and its currency; you can add more later.',
+  },
+} satisfies Record<string, CoachTip>;
+
 /** The five questions Finken exists to answer (from the product vision). */
 const QUESTIONS = ['Where is my money?', 'Where is it going?', "What's coming up?", 'What can I afford?', 'What should I do next?'];
 
@@ -42,6 +77,7 @@ function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () 
 
   return (
     <>
+      <Coach id="welcome" steps={WELCOME_TOUR} />
       {/* Phones: one screen, nothing to scroll. The purple card says it all; the three ways in sit at the bottom. */}
       <div className="flex h-dvh flex-col overflow-hidden px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 lg:hidden">
         <Wordmark />
@@ -52,15 +88,15 @@ function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () 
           <p className="mt-5 text-sm leading-relaxed text-white/60">Simple on the surface. Intelligent underneath.</p>
         </div>
         <div className="mt-4 grid shrink-0 gap-2.5">
-          <Button variant="primary" size="lg" block onClick={onStart}>
+          <Button data-tour="start" variant="primary" size="lg" block onClick={onStart}>
             Get Started
           </Button>
           <div className={cn('grid gap-2.5', onTry && 'grid-cols-2')}>
-            <Button size="lg" block onClick={onLogin}>
+            <Button data-tour="login" size="lg" block onClick={onLogin}>
               Log in
             </Button>
             {onTry && (
-              <Button size="lg" block onClick={onTry}>
+              <Button data-tour="try" size="lg" block onClick={onTry}>
                 Try Finken
               </Button>
             )}
@@ -78,15 +114,15 @@ function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () 
               Finken keeps your income, spending and upcoming payments in one calm place — for yourself, your family or your business — and helps you see what to do next.
             </p>
             <div className="mt-8 grid max-w-md gap-3">
-              <Button variant="primary" size="lg" block onClick={onStart}>
+              <Button data-tour="start" variant="primary" size="lg" block onClick={onStart}>
                 Get Started
               </Button>
               <div className={cn('grid gap-3', onTry && 'grid-cols-2')}>
-                <Button size="lg" block onClick={onLogin}>
+                <Button data-tour="login" size="lg" block onClick={onLogin}>
                   Log in
                 </Button>
                 {onTry && (
-                  <Button size="lg" block onClick={onTry}>
+                  <Button data-tour="try" size="lg" block onClick={onTry}>
                     Try Finken
                   </Button>
                 )}
@@ -108,9 +144,10 @@ function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () 
 }
 
 /** Centred single-column frame shared by the sign-up, login and Space steps. */
-function Frame({ onBack, backLabel = 'Back', children }: { onBack?: () => void; backLabel?: string; children: ReactNode }) {
+function Frame({ onBack, backLabel = 'Back', coach, children }: { onBack?: () => void; backLabel?: string; coach?: CoachTip; children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col px-5 py-6 sm:px-10">
+      {coach && <Coach id={coach.id} steps={[{ target: 'heading', ...coach }]} />}
       <div className="flex h-10 items-center justify-between">
         <Wordmark />
         {onBack && (
@@ -127,7 +164,7 @@ function Frame({ onBack, backLabel = 'Back', children }: { onBack?: () => void; 
 
 function Heading({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <header className="mb-7">
+    <header data-tour="heading" className="mb-7">
       <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-ink">{title}</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-ink-3">{subtitle}</p>
     </header>
@@ -238,7 +275,7 @@ export function FirstSpaceStep() {
   }
 
   return (
-    <Frame onBack={() => void leaveFinken()} backLabel="Log out">
+    <Frame onBack={() => void leaveFinken()} backLabel="Log out" coach={TIPS.firstSpace}>
       <Heading
         title={user?.name ? `Welcome, ${user.name.split(' ')[0]}` : 'Welcome'}
         subtitle="What would you like to manage first? This becomes your first Space — you can add more later."
@@ -514,7 +551,7 @@ export function Onboarding() {
     // Finken's own sign-in.
     if (step === 'register') {
       return (
-        <Frame onBack={() => setStep('welcome')}>
+        <Frame onBack={() => setStep('welcome')} coach={TIPS.register}>
           <Heading title="Create your Finken account" subtitle="Your records are kept in your account, so they are on every device you sign in on, and still work offline." />
           <AccountRegisterForm account={account} onLogin={() => setStep('login')} />
         </Frame>
@@ -529,7 +566,7 @@ export function Onboarding() {
       );
     }
     return (
-      <Frame onBack={() => setStep('welcome')}>
+      <Frame onBack={() => setStep('welcome')} coach={TIPS.login}>
         <Heading title="Welcome back" subtitle="Log in to your Finken account." />
         <AccountLoginForm
           account={account}
@@ -554,7 +591,7 @@ export function Onboarding() {
 
   if (step === 'register') {
     return (
-      <Frame onBack={() => setStep('welcome')}>
+      <Frame onBack={() => setStep('welcome')} coach={TIPS.register}>
         <Heading title="Create your account" subtitle="An account keeps your Spaces separate from the demo and from anyone else using this browser." />
         <RegisterForm formId="register-form" onSubmit={(input) => store.register(input)} onBusyChange={setBusy} />
         <Button type="submit" form="register-form" variant="primary" size="lg" block disabled={busy} className="mt-6">
@@ -569,7 +606,7 @@ export function Onboarding() {
   }
 
   return (
-    <Frame onBack={() => setStep('welcome')}>
+    <Frame onBack={() => setStep('welcome')} coach={TIPS.login}>
       <Heading title="Welcome back" subtitle="Log in to the account you created in this browser." />
       <LoginForm formId="login-form" onSubmit={(email, password) => store.login(email, password)} onBusyChange={setBusy} />
       <Button type="submit" form="login-form" variant="primary" size="lg" block disabled={busy} className="mt-6">

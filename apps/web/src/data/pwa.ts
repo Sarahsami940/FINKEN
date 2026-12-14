@@ -20,12 +20,14 @@ export interface PwaState {
   installed: boolean;
   /** The whole app is kept on this device and opens offline. */
   offlineReady: boolean;
+  /** The offer to install is on screen (the guided tour waits for it). */
+  asking: boolean;
 }
 
 const standalone = () =>
   typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
 
-let state: PwaState = { updateReady: false, canInstall: false, installed: standalone(), offlineReady: false };
+let state: PwaState = { updateReady: false, canInstall: false, installed: standalone(), offlineReady: false, asking: false };
 const listeners = new Set<() => void>();
 let waiting: ServiceWorker | null = null;
 let installPrompt: InstallPrompt | null = null;
@@ -93,6 +95,11 @@ export function registerServiceWorker() {
       console.warn('Finken could not set up offline use', err);
     }
   });
+}
+
+/** The install offer says when it is open or closed. */
+export function setInstallAsking(asking: boolean) {
+  if (state.asking !== asking) set({ asking });
 }
 
 /** Switches to the new version; the page reloads once it has taken over. */

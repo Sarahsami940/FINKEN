@@ -455,3 +455,97 @@
     page-break-inside: avoid;
   }
 }
+
+/* Fink, the mascot (components/tour/Mascot.tsx), and the guided tour's spotlight. */
+.mascot-wing {
+  transform: rotate(var(--a));
+  transition: transform 400ms var(--ease-out-soft);
+}
+@keyframes mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes mascot-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes mascot-wave {
+  0%,
+  100% {
+    transform: rotate(var(--a));
+  }
+  50% {
+    transform: rotate(calc(var(--a) - 28deg));
+  }
+}
+@keyframes mascot-wave-left {
+  0%,
+  100% {
+    transform: rotate(var(--a));
+  }
+  50% {
+    transform: rotate(calc(var(--a) + 28deg));
+  }
+}
+@keyframes mascot-sparkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
+}
+@keyframes tour-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(255 255 255 / 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgb(255 255 255 / 0);
+  }
+}
+.mascot-bob {
+  animation: mascot-bob 2.4s ease-in-out infinite;
+}
+.mascot-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-blink 4.5s infinite;
+}
+.mascot-wave {
+  animation: mascot-wave 0.9s ease-in-out infinite;
+}
+.mascot-wave-left {
+  animation: mascot-wave-left 0.9s ease-in-out infinite;
+}
+.mascot-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-sparkle 1.2s ease-in-out infinite;
+}
+.tour-pulse {
+  animation: tour-pulse 1.4s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-bob,
+  .mascot-blink,
+  .mascot-wave,
+  .mascot-wave-left,
+  .mascot-sparkle,
+  .tour-pulse {
+    animation: none;
+  }
+}

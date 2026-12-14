@@ -11,6 +11,8 @@ import { SpaceGlyph } from '../app/SpaceSwitcher';
 import { useSharingNote } from '../app/sharing';
 import { FeedbackButton } from '../components/beta/Beta';
 import { JoinSpaceCard, SpacePeopleDialog } from '../components/sharing/SpacePeople';
+import { Mascot } from '../components/tour/Mascot';
+import { replayTour } from '../components/tour/Tour';
 import { Button, IconButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
@@ -29,7 +31,7 @@ export function MorePage() {
   return (
     <div>
       <PageHeader title="Manage" subtitle="Accounts, Spaces, categories and plans. Settings and profile are at the top right." />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div data-tour="manage-grid" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {MORE_SECTIONS.map((section) => (
           <Link
             key={section.to}
@@ -46,6 +48,15 @@ export function MorePage() {
             <ChevronRight aria-hidden className="mt-2.5 size-4 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5" />
           </Link>
         ))}
+      </div>
+      {/* Fink's tour of every page, again. */}
+      <div className="mt-6 flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
+        <Mascot pose="wave" size={52} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] font-bold text-ink">Take the tour</h2>
+          <p className="mt-0.5 text-[13px] leading-snug text-ink-3">Fink shows you every page and what you can do on it, in about a minute.</p>
+        </div>
+        <Button onClick={replayTour}>Start</Button>
       </div>
       {account && (
         <div className="mt-6 flex flex-col items-start gap-3 rounded-card border border-line bg-surface p-4 shadow-card sm:flex-row sm:items-center sm:justify-between">

@@ -1,8 +1,8 @@
 import { transactionsLink } from '@finken/domain/dashboard';
-import { currentHour, formatDay, formatDueLabel, formatFullDate, formatRelativeDay, monthRange, today } from '@finken/domain/dates';
+import { currentHour, formatDay, formatDueLabel, formatFullDate, formatMonth, formatRelativeDay, monthRange, today } from '@finken/domain/dates';
 import { formatMoney } from '@finken/domain/format';
 import { DEFAULT_SAFE_OPTIONS, safeToSpend } from '@finken/domain/health';
-import { accountBalances, ofSpendType, sortByDateDesc, summarize } from '@finken/domain/money';
+import { accountBalances, inPeriod, ofSpendType, sortByDateDesc, spendingByCategory, spendingByType, summarize } from '@finken/domain/money';
 import { budgetStatus } from '@finken/domain/planning';
 import type { SpendType } from '@finken/domain/types';
 import { daysFrom, expectedEvents } from '@finken/domain/upcoming';
@@ -16,6 +16,7 @@ import { ALERT_STYLE } from '../components/money/budgetStyle';
 import { TextLink } from '../components/money/DashboardParts';
 import { GettingStarted } from '../components/money/GettingStarted';
 import { TransactionItem } from '../components/money/parts';
+import { SpendTypesCard, WhereItWentCard } from '../components/money/SpendingCards';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
@@ -79,8 +80,11 @@ export function HomePage() {
       soon,
       budgetAlerts,
       recent: sortByDateDesc(transactions).slice(0, 5),
+      // This month's spending, by category and by what it was for.
+      byCategory: spendingByCategory(inPeriod(transactions, monthRange(now)), categories),
+      byType: spendingByType(inPeriod(transactions, monthRange(now)), categories),
     };
-  }, [transactions, accounts, recurring, budgets, goals, goalEntries, obligations, now]);
+  }, [transactions, accounts, recurring, budgets, goals, goalEntries, obligations, categories, now]);
 
   if (!space) return null;
   const isBusiness = space.type === 'business';
@@ -149,7 +153,7 @@ export function HomePage() {
         <GettingStarted />
 
         {/* 1. What can I spend? */}
-        <section className="card-hero rounded-card p-5 sm:p-6" aria-labelledby="safe-heading">
+        <section data-tour="home-safe" className="card-hero rounded-card p-5 sm:p-6" aria-labelledby="safe-heading">
           <p id="safe-heading" className="text-sm font-semibold text-white/70">
             Safe to spend until {formatDay(view.safe.until)}
           </p>
@@ -178,7 +182,7 @@ export function HomePage() {
         </section>
 
         {/* 2. Does anything need me? */}
-        <Card>
+        <Card data-tour="home-attention">
           <CardHeader
             title="Needs attention"
             subtitle={attention.length > ATTENTION_LIMIT ? `${attention.length} things; the most urgent first` : undefined}
@@ -213,8 +217,23 @@ export function HomePage() {
           )}
         </Card>
 
+        {/* Where this month's money went: by category, and by needs, wants and saving. */}
+        {view.byCategory.some((c) => c.amount > 0) && (
+          <WhereItWentCard
+            data-tour="home-where"
+            byCategory={view.byCategory}
+            currency={currency}
+            subtitle={`Spending by category in ${formatMonth(now)}`}
+            action={<TextLink to="/insights/overview">Insights</TextLink>}
+            linkFor={(category) => transactionsLink(monthRange(now), { type: 'expense', category })}
+          />
+        )}
+        {!isBusiness && view.byType.total > 0 && (
+          <SpendTypesCard data-tour="home-types" byType={view.byType} currency={currency} subtitle={`What your spending was for in ${formatMonth(now)}`} />
+        )}
+
         {/* 3. What happened lately? */}
-        <Card>
+        <Card data-tour="home-recent">
           <CardHeader title="Recent" action={nothingYet ? undefined : <TextLink to={spend ? `/transactions?spend=${spend}` : '/transactions'}>See all</TextLink>} />
           {!nothingYet && spendTypes && (
             <div className="scroll-row -mx-1 mb-2 flex gap-2 px-1" role="radiogroup" aria-label="What it was for">

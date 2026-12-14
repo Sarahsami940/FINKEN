@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { FeedbackButton } from '../components/beta/Beta';
 import { useAddFlow } from '../components/money/AddFlow';
 import { NoticedButton } from '../components/money/Noticed';
+import { AppTour } from '../components/tour/AppTour';
 import { cn } from '../components/ui/cn';
 import { useSlider } from '../components/ui/slider';
 import { stopTrying, tryingFinken } from '../data/account';
@@ -43,13 +44,14 @@ function Sidebar() {
     <aside className="glass-blur fixed inset-y-3 left-3 z-30 hidden w-60 flex-col rounded-sheet border px-4 py-5 [@media(max-height:760px)]:py-3 shadow-card lg:flex">
       <Wordmark className="px-2" />
 
-      <div className="mt-6 [@media(max-height:760px)]:mt-3">
+      <div data-tour="spaces" className="mt-6 [@media(max-height:760px)]:mt-3">
         <SpaceSwitcher variant="sidebar" />
       </div>
 
       {!viewOnly && (
         <button
           type="button"
+          data-tour="add"
           onClick={openMenu}
           className="mt-4 [@media(max-height:760px)]:mt-3 flex h-11 [@media(max-height:760px)]:h-9 items-center justify-center gap-2 press btn-primary rounded-full text-sm font-bold text-white transition-[background-color,transform] active:scale-[0.98]"
         >
@@ -80,7 +82,7 @@ function Sidebar() {
                 Business
               </NavLink>
             )}
-            <NavLink to={item.to} end={item.end} className={linkClass}>
+            <NavLink to={item.to} end={item.end} data-tour={`nav-${item.label.toLowerCase()}`} className={linkClass}>
               <item.icon aria-hidden className="size-[18px]" />
               {item.label}
             </NavLink>
@@ -101,6 +103,7 @@ function TopActions() {
     <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
       <NavLink
         to="/search"
+        data-tour="ask"
         className={({ isActive }) =>
           cn(
             'flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-bold transition-colors sm:h-10 sm:px-3.5 sm:text-sm',
@@ -114,10 +117,13 @@ function TopActions() {
           /
         </kbd>
       </NavLink>
-      <NoticedButton />
+      <span data-tour="noticed" className="flex shrink-0">
+        <NoticedButton />
+      </span>
       {user && (
         <Link
           to="/more/settings"
+          data-tour="profile"
           aria-label="Settings and profile"
           title="Settings and profile"
           className="flex size-10 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-sunken"
@@ -136,7 +142,9 @@ function MobileHeader() {
     <header className="glass-blur sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b px-3 sm:px-4 lg:hidden">
       <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
         <Wordmark className="text-xl" />
-        <SpaceSwitcher variant="compact" />
+        <span data-tour="spaces" className="flex min-w-0">
+          <SpaceSwitcher variant="compact" />
+        </span>
       </div>
       <TopActions />
     </header>
@@ -179,6 +187,7 @@ function BottomNav() {
         <button
           type="button"
           aria-label="Add"
+          data-tour="add"
           onClick={openMenu}
           className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-30 flex size-14 items-center justify-center press btn-primary rounded-full text-white lg:hidden"
         >
@@ -192,6 +201,7 @@ function BottomNav() {
               <NavLink
                 to={item.to}
                 end={item.end}
+                data-tour={`nav-${item.label.toLowerCase()}`}
                 className={({ isActive }) =>
                   cn('flex h-full flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors', isActive ? 'text-accent' : 'text-ink-3')
                 }
@@ -352,6 +362,7 @@ export function AppShell() {
         </div>
       </main>
       <BottomNav />
+      <AppTour />
     </div>
   );
 }
