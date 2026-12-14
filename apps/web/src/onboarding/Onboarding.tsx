@@ -1,8 +1,9 @@
 import { SPACE_TYPE_META } from '@finken/domain/defaults';
-import { CURRENCIES, DEFAULT_CURRENCY } from '@finken/domain/format';
+import { CURRENCIES, DEFAULT_CURRENCY, formatMoney } from '@finken/domain/format';
 import type { SpaceType } from '@finken/domain/types';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Mascot } from '../components/tour/Mascot';
 import { Coach, type TourStep } from '../components/tour/Tour';
 import { Button } from '../components/ui/Button';
 import { cn } from '../components/ui/cn';
@@ -63,6 +64,59 @@ const TIPS = {
 /** The five questions Finken exists to answer (from the product vision). */
 const QUESTIONS = ['Where is my money?', 'Where is it going?', "What's coming up?", 'What can I afford?', 'What should I do next?'];
 
+/** A glimpse of Home on the welcome screen: what Finken shows you, with made-up figures. */
+function WelcomePreview() {
+  const parts = [
+    { label: 'Needs', share: 52, color: 'bg-brand-400' },
+    { label: 'Wants', share: 28, color: 'bg-amber-300' },
+    { label: 'Saving', share: 20, color: 'bg-emerald-300' },
+  ];
+  return (
+    <div aria-hidden className="float-soft mx-auto mt-5 w-full max-w-[300px] rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 [@media(max-height:640px)]:hidden">
+      <div className="flex items-baseline justify-between">
+        <span className="text-xs font-semibold text-white/60">Safe to spend</span>
+        <span className="text-xs font-semibold text-white/60">This month</span>
+      </div>
+      <p className="money mt-0.5 text-2xl font-extrabold tracking-tight">{formatMoney(2_450_000)}</p>
+      <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-white/10">
+        {parts.map((p) => (
+          <span key={p.label} className={p.color} style={{ width: `${p.share}%` }} />
+        ))}
+      </div>
+      <div className="mt-2 flex justify-between text-[11px] font-semibold text-white/60">
+        {parts.map((p) => (
+          <span key={p.label}>
+            {p.label} {p.share}%
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Finken's five questions, one at a time. With reduced motion they stay still, all in a row of dots. */
+function QuestionTicker() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => setI((n) => (n + 1) % QUESTIONS.length), 2600);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <div>
+      <p className="text-xs font-bold uppercase tracking-wider text-ink-3">Finken helps you answer</p>
+      <p key={i} className="question-in mt-1.5 text-[22px] font-extrabold leading-tight tracking-tight text-ink" aria-live="polite">
+        {QUESTIONS[i]}
+      </p>
+      <div className="mt-3 flex gap-1.5" aria-hidden>
+        {QUESTIONS.map((q, n) => (
+          <span key={q} className={cn('h-1.5 rounded-full transition-all duration-300', n === i ? 'w-5 bg-accent' : 'w-1.5 bg-line-strong')} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () => void; onLogin: () => void }) {
   const questions = (big: boolean) => (
     <ul className={big ? 'mt-6 space-y-5' : 'mt-4 space-y-2.5'}>
@@ -78,28 +132,41 @@ function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () 
   return (
     <>
       <Coach id="welcome" steps={WELCOME_TOUR} />
-      {/* Phones: one screen, nothing to scroll. The purple card says it all; the three ways in sit at the bottom. */}
-      <div className="flex h-dvh flex-col overflow-hidden px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 lg:hidden">
-        <Wordmark />
-        <div className="card-hero mt-4 flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-[1.75rem] px-6 py-6">
-          <h1 className="text-[32px] font-extrabold leading-[1.05] tracking-tight">Your Money, Made Simple.</h1>
-          <p className="mt-3 text-sm font-semibold text-white/60">Finken helps you answer</p>
-          {questions(false)}
-          <p className="mt-5 text-sm leading-relaxed text-white/60">Simple on the surface. Intelligent underneath.</p>
+      {/*
+        Phones: one screen, nothing to scroll. The purple top, with Fink and a glimpse of Home;
+        a sheet below it asks Finken's questions one after another, above the three ways in.
+      */}
+      <div className="flex h-dvh flex-col overflow-hidden bg-canvas lg:hidden">
+        <div className="card-hero flex min-h-0 flex-1 flex-col px-6 pb-12 pt-[max(1.25rem,env(safe-area-inset-top))]">
+          <span className="font-wordmark text-[24px] font-semibold tracking-tight text-white">
+            finken<span className="text-brand-400">.</span>
+          </span>
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+            <div className="relative">
+              <Mascot pose="wave" size={116} className="[@media(max-height:680px)]:size-20" />
+              <span className="absolute -right-16 top-1 rounded-2xl rounded-bl-sm bg-white px-3 py-1.5 text-[13px] font-bold text-brand-800 shadow-lg">Hi, I'm Fink!</span>
+            </div>
+            <h1 className="mt-4 text-[34px] font-extrabold leading-[1.05] tracking-tight">Your money, made simple.</h1>
+            <p className="mt-2 max-w-xs text-[15px] leading-relaxed text-white/65">Income, spending and bills, in one calm place.</p>
+          </div>
+          <WelcomePreview />
         </div>
-        <div className="mt-4 grid shrink-0 gap-2.5">
-          <Button data-tour="start" variant="primary" size="lg" block onClick={onStart}>
-            Get Started
-          </Button>
-          <div className={cn('grid gap-2.5', onTry && 'grid-cols-2')}>
-            <Button data-tour="login" size="lg" block onClick={onLogin}>
-              Log in
+        <div className="relative -mt-7 rounded-t-[2rem] bg-popover px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6 shadow-[0_-12px_30px_-18px_rgb(20_14_50/0.35)]">
+          <QuestionTicker />
+          <div className="mt-5 grid gap-2.5">
+            <Button data-tour="start" variant="primary" size="lg" block onClick={onStart}>
+              Get Started
             </Button>
-            {onTry && (
-              <Button data-tour="try" size="lg" block onClick={onTry}>
-                Try Finken
+            <div className={cn('grid gap-2.5', onTry && 'grid-cols-2')}>
+              <Button data-tour="login" size="lg" block onClick={onLogin}>
+                Log in
               </Button>
-            )}
+              {onTry && (
+                <Button data-tour="try" size="lg" block onClick={onTry}>
+                  Try Finken
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </div>

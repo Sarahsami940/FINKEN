@@ -198,18 +198,65 @@
   }
 }
 
-/* The featured card's light moves very slowly, so it feels alive without drawing the eye. */
-/* The featured card's spots of light wander slowly over it, each on its own path. */
+/*
+ * The featured card's light drifts in one slow, unbroken loop: no turning, no tilting, no
+ * stop at either end. A circle traced at an even speed, so it never seems to change direction.
+ */
 @keyframes hero-mesh {
   0% {
-    transform: translate(0, 0) rotate(0deg) scale(1);
+    transform: translate3d(8%, 0, 0);
+  }
+  12.5% {
+    transform: translate3d(5.66%, 5.66%, 0);
+  }
+  25% {
+    transform: translate3d(0, 8%, 0);
+  }
+  37.5% {
+    transform: translate3d(-5.66%, 5.66%, 0);
   }
   50% {
-    transform: translate(14%, -11%) rotate(45deg) scale(1.2);
+    transform: translate3d(-8%, 0, 0);
+  }
+  62.5% {
+    transform: translate3d(-5.66%, -5.66%, 0);
+  }
+  75% {
+    transform: translate3d(0, -8%, 0);
+  }
+  87.5% {
+    transform: translate3d(5.66%, -5.66%, 0);
   }
   100% {
-    transform: translate(-13%, 10%) rotate(-35deg) scale(1.1);
+    transform: translate3d(8%, 0, 0);
   }
+}
+/* The welcome screen's preview card floats a little. */
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+/* The welcome screen's questions, one after another. */
+@keyframes question-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.float-soft {
+  animation: float-soft 6s ease-in-out infinite;
+}
+.question-in {
+  animation: question-in 450ms var(--ease-out-soft) both;
 }
 
 @layer components {
@@ -264,7 +311,8 @@
     background:
       radial-gradient(circle at 28% 32%, rgb(124 92 255 / 0.55), transparent 32%), radial-gradient(circle at 78% 22%, rgb(190 110 255 / 0.38), transparent 28%),
       radial-gradient(circle at 66% 78%, rgb(80 96 255 / 0.4), transparent 32%), radial-gradient(circle at 18% 82%, rgb(165 85 235 / 0.32), transparent 28%);
-    animation: hero-mesh 5s ease-in-out infinite alternate;
+    animation: hero-mesh 22s linear infinite;
+    will-change: transform;
   }
   .card-hero::after {
     inset: 0;
@@ -545,6 +593,7 @@
   .mascot-wave,
   .mascot-wave-left,
   .mascot-sparkle,
+  .float-soft,
   .tour-pulse {
     animation: none;
   }
