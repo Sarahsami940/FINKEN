@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Hand, X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePwa } from '../../data/pwa';
+import { markTourSeen, tourSeen } from '../../data/tourMemory';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
 import { Mascot, type MascotPose } from './Mascot';
@@ -32,24 +33,7 @@ export interface TourStep {
 
 // ── Which tours this device has seen ───────────────────────────────────────
 
-const PREFIX = 'finken:tour:';
-
-export function tourSeen(id: string): boolean {
-  try {
-    return localStorage.getItem(PREFIX + id) === '1';
-  } catch {
-    // Without storage it would show every time: better not at all.
-    return true;
-  }
-}
-
-export function markTourSeen(id: string) {
-  try {
-    localStorage.setItem(PREFIX + id, '1');
-  } catch {
-    // Nothing to do.
-  }
-}
+export { markTourSeen, tourSeen };
 
 /** Whether a tour starts by itself: not in automated browsers (the end-to-end tests), which never asked for it. */
 export function startsByItself(id: string): boolean {

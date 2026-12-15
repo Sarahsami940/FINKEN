@@ -4,6 +4,7 @@
  * Only in the built app; during development every load is fresh.
  */
 import { useSyncExternalStore } from 'react';
+import { forgetAppTours } from './tourMemory';
 import { track } from './usage';
 
 interface InstallPrompt extends Event {
@@ -55,6 +56,8 @@ export function registerServiceWorker() {
     set({ canInstall: true });
   });
   window.addEventListener('appinstalled', () => {
+    // A fresh install: the app's guided tour plays again on its first opening.
+    forgetAppTours();
     installPrompt = null;
     set({ canInstall: false, installed: true });
   });
