@@ -204,31 +204,159 @@
  */
 @keyframes hero-mesh {
   0% {
-    transform: translate3d(8%, 0, 0);
+    transform: translate3d(14%, 0, 0);
   }
   12.5% {
-    transform: translate3d(5.66%, 5.66%, 0);
+    transform: translate3d(9.9%, 9.9%, 0);
   }
   25% {
-    transform: translate3d(0, 8%, 0);
+    transform: translate3d(0, 14%, 0);
   }
   37.5% {
-    transform: translate3d(-5.66%, 5.66%, 0);
+    transform: translate3d(-9.9%, 9.9%, 0);
   }
   50% {
-    transform: translate3d(-8%, 0, 0);
+    transform: translate3d(-14%, 0, 0);
   }
   62.5% {
-    transform: translate3d(-5.66%, -5.66%, 0);
+    transform: translate3d(-9.9%, -9.9%, 0);
   }
   75% {
-    transform: translate3d(0, -8%, 0);
+    transform: translate3d(0, -14%, 0);
   }
   87.5% {
-    transform: translate3d(5.66%, -5.66%, 0);
+    transform: translate3d(9.9%, -9.9%, 0);
   }
   100% {
-    transform: translate3d(8%, 0, 0);
+    transform: translate3d(14%, 0, 0);
+  }
+}
+@property --spot-1x {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 28%;
+}
+@property --spot-1y {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 32%;
+}
+@property --spot-2x {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 78%;
+}
+@property --spot-2y {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 22%;
+}
+@property --spot-3x {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 66%;
+}
+@property --spot-3y {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 78%;
+}
+@property --spot-4x {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 18%;
+}
+@property --spot-4y {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 82%;
+}
+@keyframes hero-spot-1 {
+  0% {
+    --spot-1x: 28%;
+    --spot-1y: 32%;
+  }
+  25% {
+    --spot-1x: 46%;
+    --spot-1y: 24%;
+  }
+  50% {
+    --spot-1x: 52%;
+    --spot-1y: 46%;
+  }
+  75% {
+    --spot-1x: 34%;
+    --spot-1y: 54%;
+  }
+  100% {
+    --spot-1x: 28%;
+    --spot-1y: 32%;
+  }
+}
+@keyframes hero-spot-2 {
+  0% {
+    --spot-2x: 78%;
+    --spot-2y: 22%;
+  }
+  25% {
+    --spot-2x: 62%;
+    --spot-2y: 38%;
+  }
+  50% {
+    --spot-2x: 74%;
+    --spot-2y: 56%;
+  }
+  75% {
+    --spot-2x: 86%;
+    --spot-2y: 34%;
+  }
+  100% {
+    --spot-2x: 78%;
+    --spot-2y: 22%;
+  }
+}
+@keyframes hero-spot-3 {
+  0% {
+    --spot-3x: 66%;
+    --spot-3y: 78%;
+  }
+  25% {
+    --spot-3x: 48%;
+    --spot-3y: 66%;
+  }
+  50% {
+    --spot-3x: 58%;
+    --spot-3y: 52%;
+  }
+  75% {
+    --spot-3x: 76%;
+    --spot-3y: 64%;
+  }
+  100% {
+    --spot-3x: 66%;
+    --spot-3y: 78%;
+  }
+}
+@keyframes hero-spot-4 {
+  0% {
+    --spot-4x: 18%;
+    --spot-4y: 82%;
+  }
+  25% {
+    --spot-4x: 32%;
+    --spot-4y: 64%;
+  }
+  50% {
+    --spot-4x: 22%;
+    --spot-4y: 50%;
+  }
+  75% {
+    --spot-4x: 10%;
+    --spot-4y: 68%;
+  }
+  100% {
+    --spot-4x: 18%;
+    --spot-4y: 82%;
   }
 }
 /* The welcome screen's preview card floats a little. */
@@ -308,10 +436,18 @@
   }
   .card-hero::before {
     inset: -35%;
+    /* Four spots of light, each wandering on its own path at its own pace (--spot-*), over a slow drift of the whole layer. */
     background:
-      radial-gradient(circle at 28% 32%, rgb(124 92 255 / 0.55), transparent 32%), radial-gradient(circle at 78% 22%, rgb(190 110 255 / 0.38), transparent 28%),
-      radial-gradient(circle at 66% 78%, rgb(80 96 255 / 0.4), transparent 32%), radial-gradient(circle at 18% 82%, rgb(165 85 235 / 0.32), transparent 28%);
-    animation: hero-mesh 22s linear infinite;
+      radial-gradient(circle at var(--spot-1x, 28%) var(--spot-1y, 32%), rgb(124 92 255 / 0.6), transparent 32%),
+      radial-gradient(circle at var(--spot-2x, 78%) var(--spot-2y, 22%), rgb(190 110 255 / 0.45), transparent 28%),
+      radial-gradient(circle at var(--spot-3x, 66%) var(--spot-3y, 78%), rgb(80 96 255 / 0.48), transparent 32%),
+      radial-gradient(circle at var(--spot-4x, 18%) var(--spot-4y, 82%), rgb(165 85 235 / 0.4), transparent 28%);
+    animation:
+      hero-mesh 14s linear infinite,
+      hero-spot-1 9s ease-in-out infinite,
+      hero-spot-2 12s ease-in-out infinite,
+      hero-spot-3 10s ease-in-out infinite,
+      hero-spot-4 13s ease-in-out infinite;
     will-change: transform;
   }
   .card-hero::after {
