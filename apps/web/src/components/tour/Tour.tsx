@@ -64,6 +64,8 @@ interface Box {
 }
 
 const PAD = 6;
+/** The least room between the lit area and the edge of the screen. */
+const EDGE = 10;
 const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 /** How long a step waits for what it points at (a page may still be loading). */
@@ -149,13 +151,40 @@ export function Tour({ steps, onFinish, go, pathname }: { steps: TourStep[]; onF
       const key = `${Math.round(r.top)},${Math.round(r.left)},${Math.round(r.width)},${Math.round(r.height)}`;
       if (key !== prev) {
         prev = key;
-        setBox({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 });
+        // Kept inside the screen with a margin, so a full-width card is not lit edge to edge.
+        const left = Math.max(EDGE, r.left - PAD);
+        const top = Math.max(EDGE, r.top - PAD);
+        const right = Math.min(window.innerWidth - EDGE, r.right + PAD);
+        const bottom = Math.min(window.innerHeight - EDGE, r.bottom + PAD);
+        setBox({ top, left, width: Math.max(0, right - left), height: Math.max(0, bottom - top) });
       }
       frame = requestAnimationFrame(follow);
     };
     follow();
     return () => cancelAnimationFrame(frame);
   }, [target]);
+
+  // The page holds still while Fink talks: only the tour moves it.
+  useEffect(() => {
+    const keys = new Set([' ', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown']);
+    const stop = (e: Event) => e.preventDefault();
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      if (keys.has(e.key) && !typing && !(e.key === ' ' && e.target instanceof HTMLButtonElement)) e.preventDefault();
+    };
+    const root = document.documentElement;
+    const before = root.style.overscrollBehavior;
+    root.style.overscrollBehavior = 'none';
+    window.addEventListener('wheel', stop, { passive: false });
+    window.addEventListener('touchmove', stop, { passive: false });
+    window.addEventListener('keydown', onKey);
+    return () => {
+      root.style.overscrollBehavior = before;
+      window.removeEventListener('wheel', stop);
+      window.removeEventListener('touchmove', stop);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
 
   // A tap step goes on when the person taps the highlighted thing.
   useEffect(() => {
@@ -190,7 +219,7 @@ export function Tour({ steps, onFinish, go, pathname }: { steps: TourStep[]; onF
 
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const width = Math.min(360, vw - 24);
+  const width = Math.min(360, vw - 32);
   // Something too tall to leave room for the card is lit from its top down only.
   const ROOM = 270;
   const spot = !searching && box ? (box.top + box.height > vh - ROOM && box.top < ROOM && vh - ROOM - box.top >= 96 ? { ...box, height: vh - ROOM - box.top } : box) : null;
@@ -198,7 +227,7 @@ export function Tour({ steps, onFinish, go, pathname }: { steps: TourStep[]; onF
   // Where the card goes: under what Fink points at, or over it when there is no room, or at the bottom.
   let place: { top?: number; bottom?: number; left: number; arrow?: { side: 'top' | 'bottom'; x: number } };
   if (spot) {
-    const left = Math.min(Math.max(12, spot.left + spot.width / 2 - width / 2), vw - width - 12);
+    const left = Math.min(Math.max(16, spot.left + spot.width / 2 - width / 2), vw - width - 16);
     const arrowX = Math.min(Math.max(24, spot.left + spot.width / 2 - left), width - 24);
     const below = vh - (spot.top + spot.height);
     if (below > 250) place = { top: spot.top + spot.height + 14, left, arrow: { side: 'top', x: arrowX } };
