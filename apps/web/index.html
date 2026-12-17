@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#FFFFFF" />
     <meta name="description" content="Finken — Your Money, Made Simple." />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/icons/icon-192.png" as="image" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -30,14 +31,16 @@
       html { background: #ffffff; }
       html.dark { background: #0b0912; }
       .boot { position: fixed; inset: 0; display: grid; place-items: center; }
-      .boot span { width: 28px; height: 28px; border-radius: 9999px; border: 3px solid rgb(85 48 208 / 0.18); border-top-color: #5530d0; animation: boot-spin 0.8s linear infinite; }
+      .boot div { display: grid; justify-items: center; gap: 22px; }
+      .boot img { width: 96px; height: 96px; border-radius: 22px; }
+      .boot span { width: 22px; height: 22px; border-radius: 9999px; border: 2.5px solid rgb(85 48 208 / 0.18); border-top-color: #5530d0; animation: boot-spin 0.8s linear infinite; }
       html.dark .boot span { border-color: rgb(176 155 255 / 0.2); border-top-color: #b09bff; }
       @keyframes boot-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .boot span { animation-duration: 2.4s; } }
     </style>
   </head>
   <body>
-    <div id="root"><div class="boot" role="status" aria-label="Loading Finken"><span></span></div></div>
+    <div id="root"><div class="boot" role="status" aria-label="Loading Finken"><div><img src="/icons/icon-192.png" alt="" width="96" height="96" /><span></span></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

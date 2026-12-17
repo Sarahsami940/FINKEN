@@ -36,16 +36,20 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api')) return;
 
-  // Pages: the newest from the network when there is one, else the copy kept here.
+  // Pages: the copy kept with this version, at once, so Finken opens as fast on slow mobile data as on Wi-Fi.
+  // It always matches the scripts kept beside it; a new release arrives as a new version, which the person
+  // chooses to load. Only before anything is kept does the page come from the network.
   if (request.mode === 'navigate') {
     event.respondWith(
       (async () => {
+        const kept = await caches.match('/', { cacheName: CACHE });
+        if (kept) return kept;
         try {
           const fresh = await fetch(request);
           if (fresh.ok) await (await caches.open(CACHE)).put('/', fresh.clone());
           return fresh;
         } catch {
-          return (await caches.match('/', { cacheName: CACHE })) ?? (await caches.match('/')) ?? Response.error();
+          return (await caches.match('/')) ?? Response.error();
         }
       })(),
     );
