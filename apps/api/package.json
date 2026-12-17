@@ -13,14 +13,14 @@
   },
   "dependencies": {
     "@finken/domain": "*",
-    "fastify": "^5.12.8",
-    "postgres": "^4.1.1",
+    "fastify": "^5.12.9",
+    "postgres": "^4.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.17",
+    "@electric-sql/pglite": "^0.6.3",
     "@types/node": "^24.0.0",
     "esbuild": "^0.28.2",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }
