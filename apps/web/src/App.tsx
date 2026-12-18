@@ -32,12 +32,14 @@ const PeopleHub = page(() => import('./pages/Hubs'), 'PeopleHub');
 const InsightsHub = page(() => import('./pages/Hubs'), 'InsightsHub');
 const ImportPage = page(() => import('./pages/ImportPage'), 'ImportPage');
 
+/** While Finken opens: the same screen index.html shows (styled there), so nothing changes when the app takes over. */
 function Loading() {
   return (
-    <div role="status" aria-label="Loading Finken" className="flex min-h-dvh items-center justify-center">
-      <span className="animate-pulse text-2xl font-extrabold tracking-tight text-ink">
-        finken<span className="text-accent">.</span>
-      </span>
+    <div className="boot" role="status" aria-label="Loading Finken">
+      <div>
+        <img src="/icons/icon-192.png" alt="" width={128} height={128} />
+        <span />
+      </div>
     </div>
   );
 }
