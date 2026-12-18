@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Mascot } from '../components/tour/Mascot';
 import { Coach, type TourStep } from '../components/tour/Tour';
+import { BrandLockup } from '../components/ui/BrandMark';
 import { Button } from '../components/ui/Button';
 import { cn } from '../components/ui/cn';
 import { Field, Input, Select } from '../components/ui/Field';
@@ -20,11 +21,7 @@ import { MoveData } from './MoveData';
 import { type AuthStep, showStepAddress, stepFromPath } from './paths';
 
 function Wordmark({ className }: { className?: string }) {
-  return (
-    <span className={cn('font-wordmark text-[24px] font-semibold tracking-tight text-ink', className)}>
-      finken<span className="text-accent">.</span>
-    </span>
-  );
+  return <BrandLockup className={className} />;
 }
 
 /** Fink's tip on a sign-in screen: shown the first time the screen opens on this device. */
@@ -138,9 +135,7 @@ function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () 
       */}
       <div className="flex h-dvh flex-col overflow-hidden bg-canvas lg:hidden">
         <div className="card-hero flex min-h-0 flex-1 flex-col px-6 pb-12 pt-[max(1.25rem,env(safe-area-inset-top))]">
-          <span className="font-wordmark text-[24px] font-semibold tracking-tight text-white">
-            finken<span className="text-brand-400">.</span>
-          </span>
+          <BrandLockup tone="white" className="self-start" />
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center">
             <div className="relative">
               <Mascot pose="wave" size={116} className="[@media(max-height:680px)]:size-20" />

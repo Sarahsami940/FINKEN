@@ -5,6 +5,7 @@ import { FeedbackButton } from '../components/beta/Beta';
 import { useAddFlow } from '../components/money/AddFlow';
 import { NoticedButton } from '../components/money/Noticed';
 import { AppTour } from '../components/tour/AppTour';
+import { BrandLockup } from '../components/ui/BrandMark';
 import { cn } from '../components/ui/cn';
 import { useSlider } from '../components/ui/slider';
 import { stopTrying, tryingFinken } from '../data/account';
@@ -16,10 +17,10 @@ import { CreateAccountDialog } from '../pages/SettingsPage';
 import { PRIMARY_NAV, SIDEBAR_NAV } from './nav';
 import { SpaceSwitcher } from './SpaceSwitcher';
 
-export function Wordmark({ className }: { className?: string }) {
+export function Wordmark({ size, className }: { size?: 'sm' | 'md'; className?: string }) {
   return (
-    <Link to="/" aria-label="Finken home" className={cn('inline-flex items-baseline font-wordmark text-[24px] font-semibold tracking-tight text-ink', className)}>
-      finken<span className="text-accent">.</span>
+    <Link to="/" aria-label="Finken home" className={cn('inline-flex rounded-lg', className)}>
+      <BrandLockup size={size} />
     </Link>
   );
 }
@@ -141,7 +142,7 @@ function MobileHeader() {
   return (
     <header className="glass-blur sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b px-3 sm:px-4 lg:hidden">
       <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-        <Wordmark className="text-xl" />
+        <Wordmark size="sm" />
         <span data-tour="spaces" className="flex min-w-0">
           <SpaceSwitcher variant="compact" />
         </span>
