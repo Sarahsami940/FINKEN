@@ -1,11 +1,14 @@
 import { formatMoney, formatPercent } from '@finken/domain/format';
-import { DIRECTION, isPrincipal, transactionLabel } from '@finken/domain/money';
+import { DIRECTION, isPrincipal, isSpaceMove, transactionLabel } from '@finken/domain/money';
 import { colorOf } from '@finken/domain/palette';
 import type { Account, Category, Transaction } from '@finken/domain/types';
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, HandCoins, type LucideIcon, RotateCcw, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, HandCoins, Layers, type LucideIcon, RotateCcw, TrendingDown, TrendingUp } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
+import { store } from '../../data/store';
 import { cn } from '../ui/cn';
 import { iconFor } from '../ui/icons';
+import { CountUp } from '../ui/motion';
 
 interface CategoryIconProps {
   icon: string;
@@ -15,9 +18,13 @@ interface CategoryIconProps {
 
 export function CategoryIcon({ icon, color, size = 'md' }: CategoryIconProps) {
   const Icon = iconFor(icon);
-  const { fg, bg } = colorOf(color);
+  const { fg } = colorOf(color);
   return (
-    <span aria-hidden className={cn('flex shrink-0 items-center justify-center rounded-xl', size === 'md' ? 'size-10' : 'size-8')} style={{ background: bg, color: fg }}>
+    <span
+      aria-hidden
+      className={cn('cat-icon flex shrink-0 items-center justify-center rounded-xl', size === 'md' ? 'size-10' : 'size-8')}
+      style={{ '--cat': fg } as CSSProperties}
+    >
       <Icon className={size === 'md' ? 'size-[18px]' : 'size-4'} />
     </span>
   );
@@ -26,7 +33,7 @@ export function CategoryIcon({ icon, color, size = 'md' }: CategoryIconProps) {
 /** Icon for a transaction: its category, or a direction marker when it has none. */
 export function TransactionIcon({ transaction, category }: { transaction: Transaction; category?: Category }) {
   const { type } = transaction;
-  const neutral: LucideIcon | null = type === 'transfer' ? ArrowLeftRight : isPrincipal(type) ? HandCoins : null;
+  const neutral: LucideIcon | null = type === 'transfer' ? ArrowLeftRight : isPrincipal(type) ? HandCoins : isSpaceMove(type) ? Layers : null;
   if (!neutral && category) return <CategoryIcon icon={category.icon} color={category.color} />;
   const Icon = neutral ?? (type === 'refund' ? RotateCcw : type === 'income' ? ArrowDownLeft : ArrowUpRight);
   return (
@@ -47,8 +54,19 @@ export function TransactionAmount({ transaction, currency, className }: { transa
   );
 }
 
+/** The other Space of a move, by name; "another Space" when it is one this person cannot open, or was deleted. */
+export function otherSpaceName(t: Transaction): string {
+  return store.getState().spaces.find((s) => s.id === t.otherSpaceId)?.name ?? 'another Space';
+}
+
+/** "Moved to Personal", "Moved from Business". */
+export function moveLabel(t: Transaction): string {
+  return `${t.type === 'move_out' ? 'Moved to' : 'Moved from'} ${otherSpaceName(t)}`;
+}
+
 export function transactionTitle(t: Transaction, category?: Category, accounts: Account[] = []): string {
   if (t.description) return t.description;
+  if (isSpaceMove(t.type)) return moveLabel(t);
   if (t.type === 'expense' || t.type === 'income') return category?.name ?? transactionLabel(t);
   return transactionLabel(t, accounts);
 }
@@ -61,6 +79,7 @@ export function transactionMeta(t: Transaction, category: Category | undefined, 
     return label === 'Transfer' ? route : `${label} · ${route}`;
   }
   if (isPrincipal(t.type)) return `Money owed · ${name(t.accountId)}`;
+  if (isSpaceMove(t.type)) return `${t.type === 'move_out' ? 'To' : 'From'} ${otherSpaceName(t)} · ${name(t.accountId)}`;
   const sub = category?.subcategories.find((s) => s.id === t.subcategoryId)?.name;
   const cat = category ? (sub ? `${category.name} · ${sub}` : category.name) : 'Uncategorised';
   return `${t.type === 'refund' ? 'Refund · ' : ''}${cat} · ${name(t.accountId)}`;
@@ -117,7 +136,7 @@ export function SummaryCard({ label, amount, currency, tone = 'neutral', change,
           emphasis ? 'text-white' : tone === 'positive' ? 'text-positive' : tone === 'negative' ? 'text-negative' : 'text-ink',
         )}
       >
-        {formatMoney(amount, currency)}
+        <CountUp value={amount} format={(n) => formatMoney(n, currency)} />
       </span>
       <span className={cn('mt-2 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-xs', emphasis ? 'text-white/70' : 'text-ink-3')}>
         {change != null && Math.abs(change) >= 0.005 && (
@@ -133,8 +152,8 @@ export function SummaryCard({ label, amount, currency, tone = 'neutral', change,
   );
   const cls = cn(
     'block min-w-0 rounded-card border p-4 shadow-card transition-[border-color,transform] duration-150 sm:p-5',
-    emphasis ? 'border-ink bg-ink' : 'border-line bg-surface',
-    to && (emphasis ? 'hover:bg-ink/92' : 'hover:border-line-strong'),
+    emphasis ? 'card-hero border-transparent' : 'glass',
+    to && (emphasis ? 'hover:brightness-110' : 'hover:border-line-strong'),
     className,
   );
   return to ? (

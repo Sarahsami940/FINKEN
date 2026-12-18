@@ -48,12 +48,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             role="status"
-            className="pointer-events-auto flex w-full max-w-sm animate-sheet-in items-center gap-3 rounded-2xl bg-ink py-3 pl-4 pr-2 text-sm font-medium text-white shadow-raised"
+            className="pointer-events-auto flex w-full max-w-sm animate-sheet-in items-center gap-3 rounded-card bg-ink py-2.5 pl-4 pr-2 text-sm font-medium text-on-fill shadow-raised"
           >
             {toast.tone === 'error' ? (
-              <TriangleAlert aria-hidden className="size-[18px] shrink-0 text-[#ffb4a8]" />
+              <TriangleAlert aria-hidden className="size-[18px] shrink-0 text-toast-negative" />
             ) : (
-              <CircleCheck aria-hidden className="size-[18px] shrink-0 text-[#8fe0b6]" />
+              <CircleCheck aria-hidden className="size-[18px] shrink-0 text-toast-positive" />
             )}
             <span className="min-w-0 flex-1">{toast.message}</span>
             {toast.action && (
@@ -63,7 +63,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   toast.action!.onClick();
                   dismiss(toast.id);
                 }}
-                className="rounded-lg px-2.5 py-1.5 font-bold text-white underline-offset-2 hover:bg-white/10 hover:underline"
+                className="rounded-full px-3 py-1.5 font-bold text-on-fill underline-offset-2 hover:bg-on-fill/10 hover:underline"
               >
                 {toast.action.label}
               </button>
@@ -72,7 +72,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               type="button"
               aria-label="Dismiss"
               onClick={() => dismiss(toast.id)}
-              className={cn('flex size-8 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white')}
+              className={cn('flex size-8 items-center justify-center rounded-full text-on-fill/70 hover:bg-on-fill/10 hover:text-on-fill')}
             >
               <X className="size-4" />
             </button>

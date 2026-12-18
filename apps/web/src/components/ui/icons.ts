@@ -27,6 +27,7 @@ import {
   Megaphone,
   Package,
   PawPrint,
+  PiggyBank,
   Plane,
   Printer,
   Receipt,
@@ -80,6 +81,7 @@ const ICONS: Record<string, LucideIcon> = {
   wrench: Wrench,
   smartphone: Smartphone,
   sparkles: Sparkles,
+  'piggy-bank': PiggyBank,
 };
 
 /** Icons a user can pick for a category. */

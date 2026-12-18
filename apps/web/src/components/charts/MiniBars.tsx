@@ -28,7 +28,7 @@ export function MiniBars({ values, label, titles, color = 'var(--color-accent)',
             // biome-ignore lint/suspicious/noArrayIndexKey: bars are fixed positions in a series
             key={i}
             title={titles?.[i]}
-            className="w-full min-w-[4px] max-w-3 rounded-t-[2px]"
+            className="grow-y w-full min-w-[4px] max-w-3 rounded-t-[2px]"
             style={{
               height: `${v > 0 ? Math.max(6, (v / max) * 100) : 4}%`,
               background: v <= 0 ? 'var(--color-line)' : over ? 'var(--color-negative)' : color,
