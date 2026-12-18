@@ -693,12 +693,17 @@
     transform: scale(0.8);
   }
 }
+/* The pulse is drawn over the tour's dimmed screen, which is a shadow too: both stay in every frame, or the dim is lost. */
 @keyframes tour-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgb(255 255 255 / 0.7);
+    box-shadow:
+      0 0 0 0 rgb(255 255 255 / 0.7),
+      0 0 0 9999px rgb(12 9 28 / 0.62);
   }
   100% {
-    box-shadow: 0 0 0 14px rgb(255 255 255 / 0);
+    box-shadow:
+      0 0 0 14px rgb(255 255 255 / 0),
+      0 0 0 9999px rgb(12 9 28 / 0.62);
   }
 }
 .mascot-bob {
