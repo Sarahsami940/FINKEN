@@ -23,20 +23,23 @@ const WHITE_BARS = bars('#ffffff', '#ffffff" fill-opacity="0.72', '#ffffff" fill
 const iconSvg = (radius) =>
   `<svg ${X} viewBox="0 0 120 120"><rect width="120" height="120"${radius ? ` rx="${radius}"` : ''} fill="#ffffff"/><g transform="translate(60 60) scale(0.7) translate(-50 -62)">${BRAND_BARS}</g></svg>`;
 
+// Browser tabs draw icons at 16 px: the same wing, but thicker, filling the tile, and with a stronger third feather.
+const faviconSvg = `<svg ${X} viewBox="0 0 120 120"><rect width="120" height="120" rx="24" fill="#ffffff"/><g transform="translate(8 -3) rotate(-24 60 63)"><rect x="17" y="26" width="86" height="21" rx="10.5" fill="#47309f"/><rect x="17" y="53" width="68" height="21" rx="10.5" fill="${PURPLE}"/><rect x="17" y="80" width="50" height="21" rx="10.5" fill="#9580ea"/></g></svg>`;
+
 const svgs = {
   'finken-mark.svg': `<svg ${X} ${MARK_BOX}>${BRAND_BARS}</svg>`,
   'finken-mark-white.svg': `<svg ${X} ${MARK_BOX}>${WHITE_BARS}</svg>`,
   'finken-mark-mono.svg': `<svg ${X} ${MARK_BOX}>${bars('#14121f', '#14121f', '#14121f')}</svg>`,
   'finken-app-icon.svg': iconSvg(27),
   'finken-app-icon-square.svg': iconSvg(0),
+  'finken-favicon.svg': faviconSvg,
 };
 for (const [name, svg] of Object.entries(svgs)) writeFileSync(join(SVG_DIR, name), svg + '\n');
 
-// The app's own SVG favicon: the rounded icon tile, titled.
-writeFileSync(
-  join(ICONS, 'icon.svg'),
-  iconSvg(27).replace('<svg ', '<svg role="img" aria-labelledby="t" ').replace('>', '><title id="t">Finken</title>') + '\n',
-);
+// The app's own SVG icons, titled: the rounded tile, and the bolder one for browser tabs.
+const titled = (svg) => svg.replace('<svg ', '<svg role="img" aria-labelledby="t" ').replace('>', '><title id="t">Finken</title>') + '\n';
+writeFileSync(join(ICONS, 'icon.svg'), titled(iconSvg(27)));
+writeFileSync(join(ICONS, 'favicon.svg'), titled(faviconSvg));
 
 const font = readFileSync(join(ROOT, 'node_modules/@fontsource/quicksand/files/quicksand-latin-600-normal.woff2')).toString('base64');
 const page0 = (body) => `<!doctype html><html><head><style>
@@ -92,7 +95,7 @@ const I = (n) => join(ICONS, n);
 for (const [svg, px, file] of [
   [svgs['finken-app-icon.svg'], 192, 'icon-192.png'],
   [svgs['finken-app-icon.svg'], 512, 'icon-512.png'],
-  [svgs['finken-app-icon.svg'], 32, 'favicon-32.png'],
+  [faviconSvg, 32, 'favicon-32.png'],
   [svgs['finken-app-icon-square.svg'], 512, 'maskable-512.png'],
   [svgs['finken-app-icon-square.svg'], 180, 'apple-touch-icon.png'],
 ]) {
