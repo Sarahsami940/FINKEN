@@ -7,9 +7,10 @@ import { type CategorySpend, inPeriod, spendingByCategory, summarize } from './m
 import { type BudgetPeriodResult, budgetHistory, monthlyEquivalent } from './planning';
 import type { Budget, Category, DateRange, ISODate, Recurring, Transaction } from './types';
 
-export type AnalyticsRange = '3m' | '6m' | '12m' | 'ytd' | 'custom';
+export type AnalyticsRange = 'month' | '3m' | '6m' | '12m' | 'ytd' | 'custom';
 
 export const ANALYTICS_RANGES: { value: AnalyticsRange; label: string }[] = [
+  { value: 'month', label: 'This month' },
   { value: '3m', label: '3 months' },
   { value: '6m', label: '6 months' },
   { value: '12m', label: '12 months' },
@@ -21,6 +22,8 @@ export const ANALYTICS_RANGES: { value: AnalyticsRange; label: string }[] = [
 export function analyticsRange(range: AnalyticsRange, anchor: ISODate = today(), custom: { from?: string; to?: string } = {}): DateRange {
   const months = range === '3m' ? 3 : range === '12m' ? 12 : 6;
   switch (range) {
+    case 'month':
+      return { from: monthRange(anchor, 0).from, to: anchor };
     case 'ytd':
       return { from: `${anchor.slice(0, 4)}-01-01`, to: anchor };
     case 'custom':
@@ -46,6 +49,16 @@ export function monthsIn(transactions: Transaction[], range: DateRange): MonthTo
     const r = { from: m.from < range.from ? range.from : m.from, to: m.to > range.to ? range.to : m.to };
     const s = summarize(transactions, r);
     out.push({ from: r.from, to: r.to, income: s.income, spent: s.spent, net: s.net });
+  }
+  return out;
+}
+
+/** One entry per day of the range: what came in and what was spent. */
+export function daysIn(transactions: Transaction[], range: DateRange): MonthTotals[] {
+  const out: MonthTotals[] = [];
+  for (let d = range.from; d <= range.to; d = addDays(d, 1)) {
+    const s = summarize(transactions, { from: d, to: d });
+    out.push({ from: d, to: d, income: s.income, spent: s.spent, net: s.net });
   }
   return out;
 }

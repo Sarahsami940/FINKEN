@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '../ui/Card';
 import { cn } from '../ui/cn';
+import { CountUp } from '../ui/motion';
 
 export const TextLink = ({ to, children }: { to: string; children: string }) => (
   <Link to={to} className="inline-flex shrink-0 items-center gap-1 text-[13px] font-bold text-accent hover:text-accent-strong">
@@ -125,7 +126,7 @@ export function Figure({
           tone === 'positive' ? 'text-positive' : tone === 'negative' ? 'text-negative' : 'text-ink',
         )}
       >
-        {formatMoney(amount, currency)}
+        <CountUp value={amount} format={(n) => formatMoney(n, currency)} />
       </span>
       {hint && <span className="mt-0.5 block truncate text-xs text-ink-3">{hint}</span>}
     </>
