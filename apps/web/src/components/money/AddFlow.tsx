@@ -67,7 +67,7 @@ const ACTIONS: Action[] = [
   { key: 'expense', label: 'Expense', hint: 'Money you spent', icon: ArrowUpRight, tone: 'bg-negative-soft text-negative', type: 'expense' },
   { key: 'income', label: 'Income', hint: 'Money you received', icon: ArrowDownLeft, tone: 'bg-positive-soft text-positive', type: 'income' },
   { key: 'transfer', label: 'Transfer', hint: 'Move money between accounts', icon: ArrowLeftRight, tone: 'bg-accent-soft text-accent-strong', type: 'transfer' },
-  { key: 'move', label: 'Move between Spaces', hint: 'Money to or from another of your Spaces', icon: Layers, tone: 'bg-accent-soft text-accent-strong', owed: 'move' },
+  { key: 'move', label: 'Between Spaces', hint: 'Money to or from another of your Spaces', icon: Layers, tone: 'bg-accent-soft text-accent-strong', owed: 'move' },
   { key: 'receive-pay', label: 'Receive / Pay', hint: 'Money from or to a person', icon: Handshake, tone: 'bg-warning-soft text-warning', owed: 'receive-pay' },
   { key: 'loan', label: 'Loan', hint: 'Money borrowed or lent', icon: HandCoins, tone: 'bg-sunken text-ink-2', owed: 'loan' },
 ];
@@ -173,42 +173,44 @@ function Repeats({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Below a new entry: the less common things to record, and typing it in words. */
-function SomethingElse({ actions, onPick, onCapture }: { actions: Action[]; onPick: (owed: OwedForm) => void; onCapture: (text: string) => void }) {
+/** Right under Expense / Income / Transfer: the other kinds of record, one tap each, in a row that scrolls sideways when it is long. */
+function OtherTypes({ actions, onPick }: { actions: Action[]; onPick: (owed: OwedForm) => void }) {
+  if (actions.length === 0) return null;
+  return (
+    <div className="scroll-row -mx-5 -mt-2 flex gap-2 px-5 sm:-mx-6 sm:px-6" role="group" aria-label="Other kinds of record">
+      {actions.map((action) => (
+        <button
+          key={action.key}
+          type="button"
+          onClick={() => onPick(action.owed!)}
+          title={action.hint}
+          className="h-9 shrink-0 rounded-full border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+        >
+          {action.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Below a new entry: typing it in words instead. */
+function TypeInWords({ onCapture }: { onCapture: (text: string) => void }) {
   const [typing, setTyping] = useState(false);
   return (
-    <section aria-labelledby="something-else" className="mt-6 border-t border-line pt-4">
-      <h3 id="something-else" className="mb-2 text-[13px] font-semibold text-ink-3">
-        Something else?
-      </h3>
-      <div className="flex flex-wrap gap-2">
-        {actions.map((action) => (
-          <button
-            key={action.key}
-            type="button"
-            onClick={() => onPick(action.owed!)}
-            title={action.hint}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
-          >
-            <action.icon aria-hidden className="size-4" />
-            {action.label}
-          </button>
-        ))}
-        {!typing && (
-          <button
-            type="button"
-            onClick={() => setTyping(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
-          >
-            <Sparkles aria-hidden className="size-4" />
-            Type it in words
-          </button>
-        )}
-      </div>
-      {typing && (
-        <div className="mt-3">
-          <CaptureBox onCapture={onCapture} />
-        </div>
+    <section className="mt-5 border-t border-line pt-4">
+      {typing ? (
+        <CaptureBox onCapture={onCapture} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setTyping(true)}
+          className="flex w-full items-center gap-2.5 rounded-control px-1 py-1 text-left text-sm text-ink-2 transition-colors hover:text-ink"
+        >
+          <Sparkles aria-hidden className="size-4 text-accent" />
+          <span>
+            <span className="font-semibold text-ink">Type it in words</span> · "Spent Rs. 850 on dinner yesterday"
+          </span>
+        </button>
       )}
     </section>
   );
@@ -270,16 +272,16 @@ export function AddFlowProvider({ children }: { children: ReactNode }) {
           request={form}
           onClose={() => setForm(null)}
           shortcuts={<Repeats onDone={() => setForm(null)} />}
-          otherActions={
-            <SomethingElse
+          otherTypes={
+            <OtherTypes
               actions={otherActions}
-              onCapture={capture}
               onPick={(owed) => {
                 setForm(null);
                 setOwedForm(owed);
               }}
             />
           }
+          otherActions={<TypeInWords onCapture={capture} />}
         />
       )}
       {owedForm === 'receive-pay' && <ReceivePayForm onClose={() => setOwedForm(null)} />}

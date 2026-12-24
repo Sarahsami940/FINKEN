@@ -2,7 +2,7 @@ import type { CaptureResult } from '@finken/domain/capture';
 import { formatDay, today } from '@finken/domain/dates';
 import { currencySymbol, moneyToInput, parseMoney } from '@finken/domain/format';
 import { habits, isPrincipal, refundedAmount, transactionLabel, validateDraft } from '@finken/domain/money';
-import type { ID, Transaction, TransactionType } from '@finken/domain/types';
+import type { Account, ID, Transaction, TransactionType } from '@finken/domain/types';
 import { ChevronDown, Plus } from 'lucide-react';
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -37,7 +37,9 @@ interface TransactionFormProps {
   onClose: () => void;
   /** New entries only: one-tap repeats, shown above the amount. */
   shortcuts?: ReactNode;
-  /** New entries only: the less common things to record, below the form. */
+  /** New entries only: the other kinds of record (people, loans, Spaces), right under the type switch. */
+  otherTypes?: ReactNode;
+  /** New entries only: typing it in words, below the form. */
   otherActions?: ReactNode;
 }
 
@@ -74,7 +76,37 @@ function withSeparators(value: string): string {
   return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }
 
-export function TransactionForm({ request, onClose, shortcuts, otherActions }: TransactionFormProps) {
+/** The accounts as one-tap chips. A long list scrolls sideways. */
+function AccountChips({ label, accounts, value, onChange }: { label: string; accounts: Account[]; value?: ID; onChange: (id: ID) => void }) {
+  if (accounts.length === 0) return null;
+  return (
+    <div role="radiogroup" aria-label={label}>
+      <p className="mb-2 text-[13px] font-semibold text-ink-2">{label}</p>
+      <div className="scroll-row -mx-5 flex gap-2 px-5 sm:-mx-6 sm:px-6">
+        {accounts.map((a) => {
+          const active = a.id === value;
+          return (
+            <button
+              key={a.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(a.id)}
+              className={cn(
+                'h-9 shrink-0 rounded-full border px-3.5 text-[14px] font-semibold transition-colors',
+                active ? 'border-accent bg-accent text-on-fill' : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink',
+              )}
+            >
+              {a.name}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function TransactionForm({ request, onClose, shortcuts, otherTypes, otherActions }: TransactionFormProps) {
   const [requestId, nextRequest] = useRequestId();
   const state = useAppState();
   const toast = useToast();
@@ -245,6 +277,7 @@ export function TransactionForm({ request, onClose, shortcuts, otherActions }: T
             className="flex w-full"
           />
         )}
+        {quick && otherTypes}
 
         <div>
           <label htmlFor="amount" className="sr-only">
@@ -276,7 +309,8 @@ export function TransactionForm({ request, onClose, shortcuts, otherActions }: T
             {categories.length === 0 ? (
               <p className="text-sm text-ink-3">This Space has no {type} categories yet.</p>
             ) : (
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+              // Compact chips, several to a row: a small round icon and the name.
+              <div className="flex flex-wrap gap-2">
                 {shownCategories.map((c) => {
                   const active = c.id === category?.id;
                   return (
@@ -289,59 +323,94 @@ export function TransactionForm({ request, onClose, shortcuts, otherActions }: T
                         setSubcategoryId(undefined);
                       }}
                       className={cn(
-                        'flex flex-col items-center gap-1.5 rounded-xl border px-1 py-2.5 transition-colors',
-                        active ? 'border-accent bg-accent-soft' : 'border-transparent hover:bg-canvas',
+                        'inline-flex h-10 max-w-full items-center gap-2 rounded-full border pl-1.5 pr-3.5 text-[14px] font-semibold transition-colors',
+                        active ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink',
                       )}
                     >
-                      <CategoryIcon icon={c.icon} color={c.color} size="sm" />
-                      <span className={cn('w-full truncate text-center text-[11px] font-semibold', active ? 'text-accent-strong' : 'text-ink-2')}>{c.name}</span>
+                      <CategoryIcon icon={c.icon} color={c.color} size="xs" />
+                      <span className="truncate">{c.name}</span>
                     </button>
                   );
                 })}
+                {/* The rest, and making a new one, at the end of the same list. */}
+                {shownCategories.length < categories.length && (
+                  <button
+                    type="button"
+                    onClick={() => setAllCategories(true)}
+                    className="inline-flex h-10 items-center rounded-full border border-dashed border-line-strong px-3.5 text-[14px] font-semibold text-accent-strong hover:bg-accent-soft"
+                  >
+                    {categories.length - shownCategories.length} more
+                  </button>
+                )}
+                {store.canEdit(spaceId) && (
+                  <button
+                    type="button"
+                    onClick={() => setCreatingCategory(true)}
+                    aria-label="New category"
+                    className="inline-flex h-10 items-center gap-1 rounded-full border border-dashed border-line-strong px-3 text-[14px] font-semibold text-accent-strong hover:bg-accent-soft"
+                  >
+                    <Plus aria-hidden className="size-4" />
+                    New
+                  </button>
+                )}
               </div>
             )}
-            {/* Side by side, apart: All categories first, then making a new one. */}
-            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
-              {shownCategories.length < categories.length && (
-                <button type="button" onClick={() => setAllCategories(true)} className="text-[13px] font-semibold text-accent-strong hover:underline">
-                  All categories ({categories.length})
-                </button>
-              )}
-              {store.canEdit(spaceId) && (
-                <button
-                  type="button"
-                  onClick={() => setCreatingCategory(true)}
-                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent-strong hover:underline"
-                >
-                  <Plus aria-hidden className="size-4" />
-                  New category
-                </button>
-              )}
-            </div>
+            {/* The chosen category's own list, in a panel joined to it: optional, a second tap clears it. */}
             {category && category.subcategories.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`${category.name} subcategory`}>
-                {category.subcategories.map((s) => {
-                  const active = s.id === subcategory?.id;
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setSubcategoryId(active ? undefined : s.id)}
-                      className={cn(
-                        'h-8 rounded-full border px-3 text-[13px] font-semibold transition-colors',
-                        active ? 'border-accent bg-accent text-on-fill' : 'border-line text-ink-2 hover:border-line-strong',
-                      )}
-                    >
-                      {s.name}
-                    </button>
-                  );
-                })}
+              <div className="mt-3 rounded-2xl bg-canvas p-3">
+                <p className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-ink-3">
+                  <CategoryIcon icon={category.icon} color={category.color} size="xs" />
+                  <span>
+                    <span className="text-ink-2">{category.name}</span> · more exact, if you like
+                  </span>
+                </p>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${category.name} subcategory`}>
+                  {category.subcategories.map((s) => {
+                    const active = s.id === subcategory?.id;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSubcategoryId(active ? undefined : s.id)}
+                        className={cn(
+                          'h-8 rounded-full px-3 text-[13px] font-semibold transition-colors',
+                          active ? 'bg-accent text-on-fill' : 'bg-surface text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line)] hover:text-ink',
+                        )}
+                      >
+                        {s.name}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
             {category?.notes && <p className="mt-2 text-[13px] leading-relaxed text-ink-3">{category.notes}</p>}
           </fieldset>
         )}
+
+        {/* Where the money went from (or came into), one tap: the accounts as chips, the usual one already chosen. */}
+        <AccountChips
+          label={type === 'transfer' ? 'From' : type === 'expense' || type === 'principal_out' ? 'Paid from' : 'Received in'}
+          accounts={accounts}
+          value={account?.id}
+          onChange={setAccountId}
+        />
+        {type === 'transfer' && <AccountChips label="To" accounts={accounts.filter((a) => a.id !== account?.id)} value={destination?.id} onChange={setToAccountId} />}
+
+        {/* What it was for: always open, optional. */}
+        <div>
+          <label htmlFor="description" className="mb-2 block text-[13px] font-semibold text-ink-2">
+            Description <span className="font-normal text-ink-3">· optional</span>
+          </label>
+          <Input
+            id="description"
+            value={description}
+            maxLength={80}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={type === 'expense' ? 'e.g. Family dinner' : type === 'income' ? 'e.g. Monthly salary' : 'e.g. ATM withdrawal'}
+          />
+        </div>
 
         {!showDetails && (
           <button
@@ -351,66 +420,17 @@ export function TransactionForm({ request, onClose, shortcuts, otherActions }: T
             className="flex w-full items-center gap-2 rounded-control border border-line px-3.5 py-3 text-left text-sm transition-colors hover:border-line-strong"
           >
             <span className="min-w-0 flex-1 truncate text-ink-2">
-              {[
-                type === 'transfer' ? `${account?.name ?? '—'} → ${destination?.name ?? '—'}` : account?.name,
-                date === today() ? 'Today' : formatDay(date),
-                activeSpaces.length > 1 ? space?.name : undefined,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              {[date === today() ? 'Today' : formatDay(date), activeSpaces.length > 1 ? space?.name : undefined].filter(Boolean).join(' · ')}
             </span>
             <span className="inline-flex items-center gap-1 font-semibold text-accent-strong">
-              Account, date, note
+              {activeSpaces.length > 1 && !editing && !fixedType ? 'Date, note, Space' : 'Date, note'}
               <ChevronDown aria-hidden className="size-4" />
             </span>
           </button>
         )}
         {showDetails && (
           <>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label={type === 'transfer' ? 'From' : type === 'expense' || type === 'principal_out' ? 'Paid from' : 'Received in'}>
-                {(id) => (
-                  <Select id={id} value={account?.id ?? ''} onChange={(e) => setAccountId(e.target.value)}>
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              {type === 'transfer' ? (
-                <Field label="To">
-                  {(id) => (
-                    <Select id={id} value={destination?.id ?? ''} onChange={(e) => setToAccountId(e.target.value)}>
-                      {accounts
-                        .filter((a) => a.id !== account?.id)
-                        .map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {a.name}
-                          </option>
-                        ))}
-                    </Select>
-                  )}
-                </Field>
-              ) : (
-                <Field label="Date">{(id) => <Input id={id} type="date" value={date} max="9999-12-31" onChange={(e) => setDate(e.target.value)} />}</Field>
-              )}
-            </div>
-
-            {type === 'transfer' && <Field label="Date">{(id) => <Input id={id} type="date" value={date} max="9999-12-31" onChange={(e) => setDate(e.target.value)} />}</Field>}
-
-            <Field label="Description">
-              {(id) => (
-                <Input
-                  id={id}
-                  value={description}
-                  maxLength={80}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder={type === 'expense' ? 'e.g. Family dinner' : type === 'income' ? 'e.g. Monthly salary' : 'e.g. ATM withdrawal'}
-                />
-              )}
-            </Field>
+            <Field label="Date">{(id) => <Input id={id} type="date" value={date} max="9999-12-31" onChange={(e) => setDate(e.target.value)} />}</Field>
 
             {<Field label="Notes">{(id) => <Textarea id={id} value={notes} maxLength={400} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />}</Field>}
 

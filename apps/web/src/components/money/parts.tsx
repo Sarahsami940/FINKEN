@@ -13,7 +13,8 @@ import { CountUp } from '../ui/motion';
 interface CategoryIconProps {
   icon: string;
   color: string;
-  size?: 'sm' | 'md';
+  /** md 40px, sm 32px, xs a 28px round chip icon. */
+  size?: 'xs' | 'sm' | 'md';
 }
 
 export function CategoryIcon({ icon, color, size = 'md' }: CategoryIconProps) {
@@ -22,10 +23,10 @@ export function CategoryIcon({ icon, color, size = 'md' }: CategoryIconProps) {
   return (
     <span
       aria-hidden
-      className={cn('cat-icon flex shrink-0 items-center justify-center rounded-xl', size === 'md' ? 'size-10' : 'size-8')}
+      className={cn('cat-icon flex shrink-0 items-center justify-center', size === 'md' ? 'size-10 rounded-xl' : size === 'sm' ? 'size-8 rounded-xl' : 'size-7 rounded-full')}
       style={{ '--cat': fg } as CSSProperties}
     >
-      <Icon className={size === 'md' ? 'size-[18px]' : 'size-4'} />
+      <Icon className={size === 'md' ? 'size-[18px]' : size === 'sm' ? 'size-4' : 'size-3.5'} />
     </span>
   );
 }

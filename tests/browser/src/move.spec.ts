@@ -10,7 +10,7 @@ test('pay yourself from Business into Personal, then remove it', async ({ page }
   await enterAsGuest(page);
   await page.goto(`${LOCAL_URL}/transactions`);
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
-  await page.getByRole('button', { name: /^Move between Spaces/ }).click();
+  await page.getByRole('button', { name: /^Between Spaces/ }).click();
   const form = page.getByRole('dialog', { name: 'Move between Spaces' });
   await expect(form).toBeVisible();
   await expectAccessible(page, 'Move between Spaces');
