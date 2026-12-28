@@ -1,7 +1,7 @@
 import { addDays, diffDays, formatDay, formatDueLabel, formatFullDate, formatMonthYear, formatRelativeDay, monthRange, parseISODate, today } from '@finken/domain/dates';
-import { formatMoney } from '@finken/domain/format';
+import { formatMoney, moneyToInput, parseMoney } from '@finken/domain/format';
 import { accountBalances } from '@finken/domain/money';
-import { frequencyLabel } from '@finken/domain/planning';
+import { frequencyLabel, occurrenceId } from '@finken/domain/planning';
 import type { DateRange, ID, ISODate } from '@finken/domain/types';
 import {
   DUE_SOON_DAYS,
@@ -27,6 +27,7 @@ import { Button, IconButton } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
 import { Field, Input, Select } from '../components/ui/Field';
+import { useEmbedded } from '../components/ui/Hub';
 import { Badge, EmptyState, PageHeader, Segmented } from '../components/ui/Misc';
 import { Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
@@ -64,10 +65,10 @@ const HORIZONS = [
 
 const KIND_LABEL: Record<EventKind, string> = {
   income: 'Expected income',
-  bill: 'Recurring payment',
+  bill: 'Regular payment',
   instalment: 'Loan instalment',
-  'to-receive': 'To receive',
-  'to-pay': 'To pay',
+  'to-receive': 'Owed to you',
+  'to-pay': 'You owe',
 };
 
 const ALL_SPACES = 'all';
@@ -201,16 +202,16 @@ function SettledRow({ s, lookup, onOpen }: { s: SettledEvent; lookup: Lookup; on
 
 function ConfirmRecurring({ e, currency, onClose }: { e: ExpectedEvent; currency: string; onClose: () => void }) {
   const toast = useToast();
-  const [amount, setAmount] = useState(String(e.amount));
+  const [amount, setAmount] = useState(moneyToInput(e.amount));
   const [date, setDate] = useState(today());
   const [error, setError] = useState<string | null>(null);
   const received = e.direction === 'in';
 
   function submit(ev: FormEvent) {
     ev.preventDefault();
-    const value = Number(amount);
+    const value = parseMoney(amount);
     if (!Number.isFinite(value) || value <= 0) return setError('Enter an amount greater than zero.');
-    const result = store.confirmRecurring(e.sourceId, date, value);
+    const result = store.confirmRecurring(e.sourceId, date, value, occurrenceId(e.sourceId, e.date));
     if (!result.ok) return setError(result.error);
     toast(received ? `${e.title} marked as received` : `${e.title} marked as paid`);
     onClose();
@@ -437,6 +438,7 @@ function PeriodNav({ label, onPrev, onNext, onToday }: PeriodNavProps) {
 // ── Page ───────────────────────────────────────────────────────────────────
 
 export function UpcomingPage() {
+  const embedded = useEmbedded();
   const state = useAppState();
   const { openDetail } = useAddFlow();
   const [params, setParams] = useSearchParams();
@@ -541,14 +543,17 @@ export function UpcomingPage() {
 
   return (
     <div>
-      <BackLink to="/money">Money</BackLink>
+      <BackLink to="/">Home</BackLink>
       <PageHeader
         title="Coming up"
         subtitle={`What is expected in ${allSpaces ? 'all your Spaces' : space.name}. Nothing is paid until you confirm it.`}
         action={
-          <Link to="/money/recurring" className="text-sm font-bold text-accent hover:text-accent-strong">
-            Manage recurring
-          </Link>
+          // Inside Plan, Regular payments is the tab right beside this one.
+          !embedded && (
+            <Link to="/plan/regular" className="text-sm font-bold text-accent hover:text-accent-strong">
+              Regular payments
+            </Link>
+          )
         }
       />
 
@@ -630,7 +635,7 @@ export function UpcomingPage() {
             </div>
           )}
         </div>
-        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="scroll-row -mx-4 px-4 sm:mx-0 sm:px-0">
           <Segmented label="Show" value={filter} onChange={(v) => update({ show: v })} options={FILTERS} />
         </div>
       </div>

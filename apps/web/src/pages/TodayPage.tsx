@@ -16,6 +16,7 @@ import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
 import { EmptyState, ProgressBar } from '../components/ui/Misc';
 import { useSpaceData } from '../data/hooks';
+import { BackButton } from './MoneyPages';
 
 /** A dedicated view of one day: what happened, what is due, and what is left. */
 export function TodayPage() {
@@ -73,13 +74,14 @@ export function TodayPage() {
         if (view.dueOut.count === 0) return 'No payments due';
         return [onTime > 0 ? `${onTime} due today` : 'None due today', late > 0 ? `${late} overdue` : ''].filter(Boolean).join(' · ');
       })(),
-      to: overdue.length > 0 ? '/money/upcoming?show=overdue' : '/money/upcoming?show=out',
+      to: overdue.length > 0 ? '/plan/bills?show=overdue' : '/plan/bills?show=out',
       tone: overdue.some((e) => e.direction === 'out') ? 'text-negative' : undefined,
     },
   ];
 
   return (
     <div>
+      <BackButton />
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <Link to="/" className="text-sm font-semibold text-ink-3 hover:text-ink">
@@ -119,13 +121,13 @@ export function TodayPage() {
 
           {/* Budget remaining */}
           <Card>
-            <CardHeader title="Budget remaining" action={<TextLink to="/money/budgets">Budgets</TextLink>} />
+            <CardHeader title="Budget remaining" action={<TextLink to="/plan/budgets">Budgets</TextLink>} />
             {!budget ? (
               <EmptyState
                 icon={PiggyBank}
                 title="No overall budget"
                 message="Set a budget for all spending to see what is left each day."
-                action={<TextLink to="/money/budgets">Create a budget</TextLink>}
+                action={<TextLink to="/plan/budgets">Create a budget</TextLink>}
                 className="py-6"
               />
             ) : (
@@ -166,7 +168,7 @@ export function TodayPage() {
             <CardHeader
               title="Due today"
               subtitle={view.due.length === 0 ? 'Nothing due' : `${dueToday.length} today${overdue.length > 0 ? ` · ${overdue.length} overdue` : ''}`}
-              action={<TextLink to="/money/upcoming">Coming up</TextLink>}
+              action={<TextLink to="/plan/bills">Coming up</TextLink>}
             />
             {view.due.length === 0 ? (
               <EmptyState icon={CalendarCheck} title="Nothing due today" message="No payments or receipts are expected today, and nothing is overdue." className="py-6" />
@@ -174,7 +176,7 @@ export function TodayPage() {
               <ul className="space-y-0.5">
                 {[...overdue, ...dueToday].map((e) => (
                   <li key={e.key}>
-                    <ExpectedRow e={e} people={people} currency={currency} to={e.status === 'overdue' ? '/money/upcoming?show=overdue' : '/money/upcoming?show=soon'} />
+                    <ExpectedRow e={e} people={people} currency={currency} to={e.status === 'overdue' ? '/plan/bills?show=overdue' : '/plan/bills?show=soon'} />
                   </li>
                 ))}
               </ul>

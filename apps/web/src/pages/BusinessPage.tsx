@@ -19,11 +19,13 @@ import { transactionsLink } from '@finken/domain/dashboard';
 import { formatDay, formatDueLabel, formatMonthYear, today } from '@finken/domain/dates';
 import { formatMoney, formatPercent } from '@finken/domain/format';
 import { changeRatio } from '@finken/domain/money';
+import { planMessage } from '@finken/domain/plans';
 import { buildReport, REPORTS, type ReportKey, reportToCsv } from '@finken/domain/reports';
 import type { Category, CostType, DateRange, Obligation, Person, PersonRole } from '@finken/domain/types';
-import { AlertCircle, Download, FileText, Info, Pencil, Plus, Users } from 'lucide-react';
+import { reportToXlsx } from '@finken/domain/xlsx';
+import { AlertCircle, Download, FileText, Info, Pencil, Plus, Printer, Users } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ExpectedRow, TextLink } from '../components/money/DashboardParts';
 import { ReceivePayForm } from '../components/money/OwedForms';
 import { ObligationEditor, PersonEditor } from '../components/money/OwedSheets';
@@ -35,7 +37,9 @@ import { Input, Select } from '../components/ui/Field';
 import { Badge, EmptyState, PageHeader, Segmented } from '../components/ui/Misc';
 import { useToast } from '../components/ui/Toast';
 import { useSpaceData } from '../data/hooks';
+import { usePlan } from '../data/plan';
 import { store } from '../data/store';
+import { BackButton } from './MoneyPages';
 
 type Tab = 'overview' | 'contacts' | 'owed' | 'pnl' | 'cash' | 'reports';
 const TABS: { value: Tab; label: string }[] = [
@@ -77,13 +81,14 @@ export function BusinessPage() {
 
   return (
     <div>
+      <BackButton />
       <PageHeader title="Business" subtitle={`${space.name}: sales, costs, cash and who owes what`} />
-      <div className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      <div className="scroll-row -mx-4 mb-4 px-4 sm:mx-0 sm:px-0">
         <Segmented value={p.tab} onChange={(v) => p.update({ tab: v === 'overview' ? null : v })} options={TABS} label="Business view" />
       </div>
       {USES_RANGE.has(p.tab) && (
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <div className="-mx-4 max-w-[calc(100%+2rem)] overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:max-w-full sm:px-0">
+          <div className="scroll-row -mx-4 max-w-[calc(100%+2rem)] px-4 sm:mx-0 sm:max-w-full sm:px-0">
             <Segmented
               value={p.range}
               onChange={(v) => p.update(v === 'custom' ? { range: v, from: p.dates.from, to: p.dates.to } : { range: v === 'month' ? null : v, from: null, to: null })}
@@ -261,7 +266,7 @@ function Overview({ dates, now, onTab }: { dates: DateRange; now: string; onTab:
           onClick={() => onTab('owed')}
           hint={view.payables.overdue > 0 ? <span className="font-semibold text-negative">{money(view.payables.overdue)} overdue</span> : 'You still owe suppliers'}
         />
-        <Tile label="Upcoming commitments" amount={view.forecast.outflow} currency={currency} to="/money/upcoming?show=out" hint={`${commitments.length} in the next 30 days`} />
+        <Tile label="Upcoming commitments" amount={view.forecast.outflow} currency={currency} to="/plan/bills?show=out" hint={`${commitments.length} in the next 30 days`} />
         <Tile
           label="Cash in 30 days"
           amount={view.forecast.projected}
@@ -302,14 +307,14 @@ function Overview({ dates, now, onTab }: { dates: DateRange; now: string; onTab:
         </Card>
 
         <Card className="min-w-0">
-          <CardHeader title="Coming up" subtitle="Expected in the next 30 days" action={<TextLink to="/money/upcoming">View all</TextLink>} />
+          <CardHeader title="Coming up" subtitle="Expected in the next 30 days" action={<TextLink to="/plan/bills">View all</TextLink>} />
           {view.forecast.events.length === 0 ? (
             <EmptyState icon={FileText} title="Nothing expected" message="No bills, invoices or repayments are expected in the next 30 days." className="py-6" />
           ) : (
             <ul className="space-y-0.5">
               {view.forecast.events.slice(0, 5).map((e) => (
                 <li key={e.key}>
-                  <ExpectedRow e={e} people={people} currency={currency} to={e.status === 'overdue' ? '/money/upcoming?show=overdue' : '/money/upcoming'} />
+                  <ExpectedRow e={e} people={people} currency={currency} to={e.status === 'overdue' ? '/plan/bills?show=overdue' : '/plan/bills'} />
                 </li>
               ))}
             </ul>
@@ -406,7 +411,7 @@ function Contacts({ dates, now }: { dates: DateRange; now: string }) {
             onClick={() => setFilter(f.value)}
             className={cn(
               'h-8 rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
-              filter === f.value ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
+              filter === f.value ? 'border-accent bg-accent text-on-fill' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
             )}
           >
             {f.label}
@@ -775,7 +780,7 @@ function Cash({ dates, now }: { dates: DateRange; now: string }) {
             <ul className="mt-3 max-h-80 space-y-0.5 overflow-y-auto">
               {forecast.events.map((e) => (
                 <li key={e.key}>
-                  <ExpectedRow e={e} people={people} currency={currency} to="/money/upcoming" />
+                  <ExpectedRow e={e} people={people} currency={currency} to="/plan/bills" />
                 </li>
               ))}
             </ul>
@@ -825,6 +830,8 @@ function Cash({ dates, now }: { dates: DateRange; now: string }) {
 
 function Reports({ dates, now }: { dates: DateRange; now: string }) {
   const { space, currency, accounts, categories, transactions, obligations, people } = useSpaceData();
+  const { allows } = usePlan();
+  const navigate = useNavigate();
   const toast = useToast();
   const [key, setKey] = useState<ReportKey>('revenue');
   const report = useMemo(
@@ -833,20 +840,28 @@ function Reports({ dates, now }: { dates: DateRange; now: string }) {
   );
   const money = (n: number) => formatMoney(n, currency);
 
-  function download() {
-    const csv = reportToCsv(report, { space: space?.name ?? '', range: dates, currency });
-    // A byte-order mark lets spreadsheet apps read the text correctly.
-    const blob = new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' });
+  function save(blob: Blob, extension: string) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `finken-${key}-${dates.from}-to-${dates.to}.csv`;
+    a.download = `finken-${key}-${dates.from}-to-${dates.to}.${extension}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast(`${report.title} downloaded`);
   }
+
+  const meta = { space: space?.name ?? '', range: dates, currency };
+  // A byte-order mark lets spreadsheet apps read the text correctly.
+  // Downloads come with Plus once plans apply; every report can still be read here.
+  const downloadable = (go: () => void) => () =>
+    allows('report-downloads') ? go() : toast(planMessage('report-downloads'), { action: { label: 'See plans', onClick: () => navigate('/more/plans') } });
+  const print = downloadable(() => window.print());
+  const downloadCsv = downloadable(() => save(new Blob(['\uFEFF', reportToCsv(report, meta)], { type: 'text/csv;charset=utf-8' }), 'csv'));
+  const downloadExcel = downloadable(() =>
+    save(new Blob([reportToXlsx(report, meta) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'xlsx'),
+  );
 
   return (
     <div>
@@ -860,23 +875,35 @@ function Reports({ dates, now }: { dates: DateRange; now: string }) {
             onClick={() => setKey(r.key)}
             className={cn(
               'h-8 rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
-              key === r.key ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
+              key === r.key ? 'border-accent bg-accent text-on-fill' : 'border-line bg-surface text-ink-2 hover:border-line-strong',
             )}
           >
             {r.label}
           </button>
         ))}
       </div>
-      <Card>
+      <Card data-print-report>
         <CardHeader
           title={report.title}
           subtitle={report.description}
           action={
-            <Button size="sm" variant="primary" icon={<Download className="size-4" />} onClick={download}>
-              CSV
-            </Button>
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <Button size="sm" variant="primary" icon={<Download className="size-4" />} onClick={downloadExcel}>
+                Excel
+              </Button>
+              <Button size="sm" icon={<Download className="size-4" />} onClick={downloadCsv}>
+                CSV
+              </Button>
+              <Button size="sm" icon={<Printer className="size-4" />} onClick={print}>
+                Print or PDF
+              </Button>
+            </div>
           }
         />
+        {/* On paper (or a PDF), the report says whose it is and for when. */}
+        <p className="mb-4 hidden text-sm text-ink-2 print:block">
+          {space?.name} · {formatDay(dates.from)} to {formatDay(dates.to)} · {currency}
+        </p>
         <div className="space-y-6">
           {report.sections.map((section) => (
             <section key={section.title}>
@@ -884,12 +911,14 @@ function Reports({ dates, now }: { dates: DateRange; now: string }) {
               {section.rows.length === 0 ? (
                 <p className="text-sm text-ink-3">Nothing to show for this period.</p>
               ) : (
-                <div className="overflow-x-auto">
+                // Wide tables scroll sideways; keyboard users can focus the table to scroll it.
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard
+                <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-accent" tabIndex={0} role="region" aria-label={`${report.title}: ${section.title}`}>
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-line text-xs text-ink-3">
                         {section.columns.map((c, i) => (
-                          <th key={c} className={cn('whitespace-nowrap py-2 pr-4 font-semibold last:pr-0', section.money.includes(i) || i > 0 ? 'text-right' : 'text-left')}>
+                          <th key={c} className={cn('whitespace-nowrap py-2 pr-4 font-semibold last:pr-0', i > 0 && !section.left?.includes(i) ? 'text-right' : 'text-left')}>
                             {c}
                           </th>
                         ))}
@@ -907,7 +936,7 @@ function Reports({ dates, now }: { dates: DateRange; now: string }) {
                                 key={i}
                                 className={cn(
                                   'whitespace-nowrap py-2 pr-4 last:pr-0',
-                                  i === 0 ? 'text-left font-semibold text-ink' : 'text-right text-ink-2',
+                                  i === 0 ? 'text-left font-semibold text-ink' : section.left?.includes(i) ? 'text-left text-ink-2' : 'text-right text-ink-2',
                                   isTotal && 'text-ink',
                                 )}
                               >

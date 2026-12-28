@@ -1,9 +1,10 @@
 import { formatDay, formatDueLabel, today } from '@finken/domain/dates';
-import { currencySymbol, formatMoney } from '@finken/domain/format';
+import { currencySymbol, formatMoney, moneyToInput, parseMoney } from '@finken/domain/format';
 import { habits, interestPaid, obligationPosition, obligationStatus, owedToYouKind, sharedAmount, sortByDateDesc, splitEqually, transactionLabel } from '@finken/domain/money';
 import type { Frequency, ID, Obligation, ObligationKind, Person, PersonRole, Transaction } from '@finken/domain/types';
-import { Ban, Pencil, Percent, RotateCcw, Trash2, Wallet } from 'lucide-react';
+import { Ban, Contact, MessageCircle, Pencil, Percent, RotateCcw, Trash2, Wallet } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
+import { canPickContacts, pickContact } from '../../data/contacts';
 import { useAppState } from '../../data/hooks';
 import { store } from '../../data/store';
 import { Button } from '../ui/Button';
@@ -11,15 +12,18 @@ import { cn } from '../ui/cn';
 import { Field, Input, Select, Textarea } from '../ui/Field';
 import { Badge, ProgressBar, Segmented } from '../ui/Misc';
 import { ConfirmDialog, Modal } from '../ui/Modal';
+import { Tip } from '../ui/Tip';
 import { useToast } from '../ui/Toast';
+import { useRequestId } from '../ui/useRequestId';
 import { useAddFlow } from './AddFlow';
 import { AmountInput, cleanAmount, FormShell, LoanTerms, NEW_PERSON, PersonPicker, ReceivePayForm, resolvePerson } from './OwedForms';
+import { RemindDialog } from './RemindDialog';
 
 /** Plain-language wording for each kind of money owed. */
 export const KIND_WORDS: Record<ObligationKind, { noun: string; done: string; verb: string; settle: string }> = {
-  receivable: { noun: 'To receive', done: 'Received', verb: 'owes you', settle: 'Record money received' },
+  receivable: { noun: 'Owed to you', done: 'Received', verb: 'owes you', settle: 'Record money received' },
   lent: { noun: 'You lent', done: 'Repaid to you', verb: 'owes you', settle: 'Record a repayment' },
-  payable: { noun: 'To pay', done: 'Paid', verb: 'you owe', settle: 'Record a payment' },
+  payable: { noun: 'You owe', done: 'Paid', verb: 'you owe', settle: 'Record a payment' },
   borrowed: { noun: 'You borrowed', done: 'Repaid', verb: 'you owe', settle: 'Record a repayment' },
 };
 
@@ -38,6 +42,7 @@ interface EditorProps {
 
 /** Creates a receivable or payable, or edits the terms of any obligation. */
 export function ObligationEditor({ obligation, kind: newKind = 'receivable', personId: presetPerson, onClose }: EditorProps) {
+  const [requestId, nextRequest] = useRequestId();
   const state = useAppState();
   const toast = useToast();
   const kind = obligation?.kind ?? newKind;
@@ -48,7 +53,7 @@ export function ObligationEditor({ obligation, kind: newKind = 'receivable', per
   const isLoan = kind === 'lent' || kind === 'borrowed';
   const toYou = owedToYouKind(kind);
 
-  const [amount, setAmount] = useState(obligation ? String(obligation.amount) : '');
+  const [amount, setAmount] = useState(obligation ? moneyToInput(obligation.amount) : '');
   const [personId, setPersonId] = useState<string>(obligation?.personId ?? presetPerson ?? people[0]?.id ?? NEW_PERSON);
   const [newName, setNewName] = useState('');
   const [title, setTitle] = useState(obligation?.title ?? '');
@@ -56,13 +61,13 @@ export function ObligationEditor({ obligation, kind: newKind = 'receivable', per
   const [dueDate, setDueDate] = useState(obligation?.dueDate ?? '');
   const [notes, setNotes] = useState(obligation?.notes ?? '');
   const [interest, setInterest] = useState(obligation?.interestRate ? String(obligation.interestRate) : '');
-  const [instalment, setInstalment] = useState(obligation?.instalmentAmount ? String(obligation.instalmentAmount) : '');
+  const [instalment, setInstalment] = useState(obligation?.instalmentAmount ? moneyToInput(obligation.instalmentAmount) : '');
   const [frequency, setFrequency] = useState<Frequency>(obligation?.instalmentFrequency ?? 'monthly');
   const [error, setError] = useState<string | null>(null);
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const value = Number(amount);
+    const value = parseMoney(amount);
     if (!Number.isFinite(value) || value <= 0) return setError('Enter an amount greater than zero.');
     if (!title.trim()) return setError('Add a short description, such as what it is for.');
     const terms = {
@@ -72,7 +77,7 @@ export function ObligationEditor({ obligation, kind: newKind = 'receivable', per
       dueDate: dueDate || undefined,
       notes,
       interestRate: isLoan && interest ? Number(interest) : undefined,
-      instalmentAmount: isLoan && instalment ? Number(instalment) : undefined,
+      instalmentAmount: isLoan && instalment ? parseMoney(instalment) : undefined,
       instalmentFrequency: isLoan && instalment ? frequency : undefined,
     };
     if (obligation) {
@@ -89,15 +94,17 @@ export function ObligationEditor({ obligation, kind: newKind = 'receivable', per
       space?.type === 'business' ? (kind === 'receivable' ? 'customer' : kind === 'payable' ? 'supplier' : 'lender') : undefined,
     );
     if (!person.ok) return setError(person.error);
-    const result = store.addObligation({ spaceId, kind, personId: person.id, ...terms });
+    const result = store.addObligation({ spaceId, kind, personId: person.id, ...terms }, undefined, requestId);
     if (!result.ok) return setError(result.error);
+    nextRequest();
     toast(toYou ? `${person.name} owes you ${formatMoney(value, currency)}` : `You owe ${person.name} ${formatMoney(value, currency)}`);
     onClose();
   }
 
-  const heading = obligation ? 'Edit details' : toYou ? 'Money to receive' : 'Money to pay';
+  const heading = obligation ? 'Edit details' : toYou ? 'Money owed to you' : 'Money you owe';
   return (
     <FormShell title={heading} formId="obligation-form" submitLabel={obligation ? 'Save changes' : 'Save'} error={error} onClose={onClose} onSubmit={submit}>
+      {!obligation && owedToYouKind(kind) && <Tip id="owed-form" />}
       <AmountInput
         value={amount}
         currency={currency}
@@ -169,6 +176,7 @@ export function ObligationEditor({ obligation, kind: newKind = 'receivable', per
 // ── Interest ───────────────────────────────────────────────────────────────
 
 function InterestForm({ obligation, onClose }: { obligation: Obligation; onClose: () => void }) {
+  const [requestId, nextRequest] = useRequestId();
   const state = useAppState();
   const toast = useToast();
   const borrowed = obligation.kind === 'borrowed';
@@ -192,8 +200,9 @@ function InterestForm({ obligation, onClose }: { obligation: Obligation; onClose
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const result = store.recordInterest(obligation.id, { amount: Number(amount), date, accountId, categoryId: categoryId || undefined });
+    const result = store.recordInterest(obligation.id, { amount: parseMoney(amount), date, accountId, categoryId: categoryId || undefined }, requestId);
     if (!result.ok) return setError(result.error);
+    nextRequest();
     toast('Interest recorded');
     onClose();
   }
@@ -244,7 +253,7 @@ function InterestForm({ obligation, onClose }: { obligation: Obligation; onClose
 
 // ── Detail ─────────────────────────────────────────────────────────────────
 
-type Sub = 'settle' | 'interest' | 'edit' | 'delete' | 'write-off' | null;
+type Sub = 'settle' | 'interest' | 'edit' | 'delete' | 'write-off' | 'remind' | null;
 
 /** Everything about one receivable, payable or loan, with its history and actions. */
 export function ObligationSheet({ id, onClose }: { id: ID | null; onClose: () => void }) {
@@ -301,9 +310,16 @@ export function ObligationSheet({ id, onClose }: { id: ID | null; onClose: () =>
         description={o.title}
         footer={
           open ? (
-            <Button block variant="primary" size="lg" icon={<Wallet className="size-4" />} onClick={() => setSub('settle')}>
-              {words.settle}
-            </Button>
+            <div className="flex gap-2">
+              {person && owedToYouKind(o.kind) && (
+                <Button block size="lg" icon={<MessageCircle className="size-4" />} onClick={() => setSub('remind')}>
+                  Remind
+                </Button>
+              )}
+              <Button block variant="primary" size="lg" icon={<Wallet className="size-4" />} onClick={() => setSub('settle')}>
+                {words.settle}
+              </Button>
+            </div>
           ) : position.state === 'cancelled' ? (
             <Button block size="lg" icon={<RotateCcw className="size-4" />} onClick={() => writeOff(false)}>
               Reopen
@@ -395,6 +411,7 @@ export function ObligationSheet({ id, onClose }: { id: ID | null; onClose: () =>
       </Modal>
 
       {sub === 'settle' && <ReceivePayForm settle={o} onClose={() => setSub(null)} />}
+      {sub === 'remind' && person && <RemindDialog person={person} onClose={() => setSub(null)} />}
       {sub === 'interest' && <InterestForm obligation={o} onClose={() => setSub(null)} />}
       {sub === 'edit' && <ObligationEditor obligation={o} onClose={() => setSub(null)} />}
       <ConfirmDialog
@@ -466,6 +483,23 @@ export function PersonEditor({ person, spaceId, defaultRole, onClose }: { person
       onClose={onClose}
       onSubmit={submit}
     >
+      {!person && canPickContacts() && (
+        <Button
+          type="button"
+          block
+          icon={<Contact className="size-4" />}
+          onClick={async () => {
+            const picked = await pickContact();
+            if (!picked) return;
+            if (picked.name) setName(picked.name);
+            if (picked.phone) setPhone(picked.phone);
+            if (picked.email) setEmail(picked.email);
+            setError(null);
+          }}
+        >
+          Choose from contacts
+        </Button>
+      )}
       <Field label="Name">
         {(id) => (
           <Input
@@ -520,7 +554,7 @@ export function SplitForm({ expense, onClose }: { expense: Transaction; onClose:
   const already = sharedAmount(expense.id, state.obligations);
   const available = expense.amount - already;
   const taken = new Set(state.obligations.filter((o) => o.sourceTransactionId === expense.id && o.status !== 'cancelled').map((o) => o.personId));
-  const unit = Number.isInteger(expense.amount) ? 1 : 0.01;
+  const unit = expense.amount % 100 === 0 ? 100 : 1;
 
   const [chosen, setChosen] = useState<ID[]>([]);
   /** Amounts typed by hand; anyone not listed here gets an equal share. */
@@ -533,7 +567,7 @@ export function SplitForm({ expense, onClose }: { expense: Transaction; onClose:
   const isCustom = Object.keys(custom).length > 0;
   // An equal split divides what is left between everyone taking part, you included.
   const equal = splitEqually(available, chosen.length + (includeMe ? 1 : 0), unit);
-  const shareOf = (id: ID, index: number) => (isCustom ? Number(custom[id] ?? 0) : (equal[index + (includeMe ? 1 : 0)] ?? 0));
+  const shareOf = (id: ID, index: number) => (isCustom ? parseMoney(custom[id] || '0') : (equal[index + (includeMe ? 1 : 0)] ?? 0));
   const othersTotal = chosen.reduce((sum, id, i) => sum + shareOf(id, i), 0);
   const yours = available - othersTotal;
 
@@ -595,7 +629,7 @@ export function SplitForm({ expense, onClose }: { expense: Transaction; onClose:
                   onClick={() => toggle(p.id)}
                   className={cn(
                     'h-9 rounded-full border px-3.5 text-sm font-semibold transition-colors',
-                    active ? 'border-ink bg-ink text-white' : 'border-line text-ink-2 hover:border-line-strong',
+                    active ? 'border-accent bg-accent text-on-fill' : 'border-line text-ink-2 hover:border-line-strong',
                   )}
                 >
                   {p.name}
@@ -661,10 +695,10 @@ export function SplitForm({ expense, onClose }: { expense: Transaction; onClose:
                     aria-label={`${person?.name ?? 'Their'} share`}
                     inputMode="decimal"
                     autoComplete="off"
-                    value={isCustom ? (custom[id] ?? '') : String(value)}
+                    value={isCustom ? (custom[id] ?? '') : moneyToInput(value)}
                     onChange={(e) => {
                       // Typing one amount fixes everyone's amounts where they are, so nothing shifts under the user.
-                      const base = isCustom ? custom : Object.fromEntries(chosen.map((cid, ci) => [cid, String(shareOf(cid, ci))]));
+                      const base = isCustom ? custom : Object.fromEntries(chosen.map((cid, ci) => [cid, moneyToInput(shareOf(cid, ci))]));
                       setCustom({ ...base, [id]: cleanAmount(e.target.value) });
                       setError(null);
                     }}

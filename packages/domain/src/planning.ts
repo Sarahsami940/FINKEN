@@ -7,8 +7,8 @@
  * that only become transactions when the user confirms them.
  */
 import { addDays, addMonths, diffDays, inRange, monthRange, parseISODate, today, toISODate, weekRange } from './dates';
-import { formatMoney } from './format';
-import type { Budget, DateRange, Goal, GoalEntry, ISODate, Recurring, Transaction } from './types';
+import { formatMoney, MINOR_UNITS } from './format';
+import type { Budget, Category, DateRange, Goal, GoalEntry, ID, ISODate, Recurring, Transaction } from './types';
 
 // ── Budgets ────────────────────────────────────────────────────────────────
 
@@ -173,7 +173,7 @@ export function goalStatus(goal: Goal, entries: GoalEntry[], anchor: ISODate = t
   if (goal.targetDate && !reached && !late) {
     // Part of a month still needs a full month's saving, so round up, and never divide by zero.
     monthsLeft = Math.max(1, Math.ceil(diffDays(anchor, goal.targetDate) / 30.4375));
-    monthlyNeeded = Math.ceil(remaining / monthsLeft);
+    monthlyNeeded = Math.ceil(remaining / monthsLeft / MINOR_UNITS) * MINOR_UNITS;
   }
   return { goal, saved, remaining, progress: goal.targetAmount > 0 ? Math.min(1, saved / goal.targetAmount) : 0, reached, monthlyNeeded, monthsLeft, late };
 }
@@ -281,4 +281,43 @@ export function budgetHistory(budget: Budget, transactions: Transaction[], ancho
     out.push({ range, spent, used: budget.amount > 0 ? spent / budget.amount : 0, current: i === 0 });
   }
   return out;
+}
+
+/**
+ * The id of the transaction that pays one occurrence of a recurring item.
+ * Marking the same occurrence paid twice gives the same id, so it is only
+ * ever recorded once.
+ */
+export function occurrenceId(recurringId: ID, dueDate: ISODate): ID {
+  return `${recurringId}@${dueDate}`;
+}
+
+export interface GoalCategoryActivity {
+  category: Category;
+  /** Spending (less refunds) in a spending category, or money received in an income category. */
+  amount: number;
+  count: number;
+  /** From the day the goal was created, to `anchor`. */
+  range: DateRange;
+}
+
+/**
+ * The money in a goal's linked category since the goal began: a Travel goal
+ * shows what has been spent on travel since. Null when it has no category,
+ * or the category is gone.
+ */
+export function goalCategoryActivity(goal: Goal, categories: Category[], transactions: Transaction[], anchor: ISODate = today()): GoalCategoryActivity | null {
+  const category = categories.find((c) => c.id === goal.categoryId && c.spaceId === goal.spaceId);
+  if (!category) return null;
+  const range = { from: goal.createdAt.slice(0, 10), to: anchor };
+  let amount = 0;
+  let count = 0;
+  for (const t of transactions) {
+    if (t.spaceId !== goal.spaceId || t.categoryId !== category.id || !inRange(t.date, range)) continue;
+    const sign = category.kind === 'income' ? (t.type === 'income' ? 1 : 0) : t.type === 'expense' ? 1 : t.type === 'refund' ? -1 : 0;
+    if (!sign) continue;
+    amount += sign * t.amount;
+    count++;
+  }
+  return { category, amount, count, range };
 }

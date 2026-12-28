@@ -2,8 +2,9 @@ import { ChevronDown, Search, X } from 'lucide-react';
 import { type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useId } from 'react';
 import { cn } from './cn';
 
+// One focus signal: the single border turns purple. No ring outside it (docs/DESIGN SPEC.md).
 const CONTROL =
-  'w-full rounded-control border border-line bg-surface px-3.5 text-[15px] text-ink placeholder:text-ink-3 transition-colors hover:border-line-strong focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent/15';
+  'w-full border border-line bg-surface px-4 text-[15px] text-ink placeholder:text-ink-3 transition-colors hover:border-line-strong focus:border-accent focus:outline-none aria-[invalid=true]:border-negative';
 
 interface FieldProps {
   label: string;
@@ -34,17 +35,17 @@ export function Field({ label, hint, error, children, className }: FieldProps) {
 }
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(CONTROL, 'h-11', className)} {...rest} />;
+  return <input className={cn(CONTROL, 'h-11 rounded-full', className)} {...rest} />;
 }
 
 export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn(CONTROL, 'min-h-20 resize-y py-2.5', className)} {...rest} />;
+  return <textarea className={cn(CONTROL, 'min-h-20 resize-y rounded-card py-2.5', className)} {...rest} />;
 }
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <div className="relative">
-      <select className={cn(CONTROL, 'h-11 appearance-none pr-10', className)} {...rest}>
+      <select className={cn(CONTROL, 'h-11 appearance-none rounded-full pr-10', className)} {...rest}>
         {children}
       </select>
       <ChevronDown aria-hidden className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
@@ -69,7 +70,7 @@ export function SearchField({ value, onChange, placeholder = 'Search', className
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className={cn(CONTROL, 'h-11 pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden')}
+        className={cn(CONTROL, 'h-11 rounded-full pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden')}
       />
       {value && (
         <button
