@@ -45,3 +45,21 @@ export function BrandLockup({ tone = 'brand', size = 'md', className }: { tone?:
     </span>
   );
 }
+
+/**
+ * The quiet maker's line: "Finken by Nexol Systems", for the foot of a page.
+ * With `version`, the release follows on a second line.
+ */
+export function MadeBy({ tone = 'brand', version, className }: { tone?: Tone; version?: string; className?: string }) {
+  return (
+    <p className={cn('flex flex-col items-center gap-0.5 text-center text-xs', tone === 'white' ? 'text-white/55' : 'text-ink-3', className)}>
+      <span className="inline-flex items-center gap-1.5">
+        <WingMark tone={tone} className="h-3.5 opacity-80" />
+        <span>
+          <span className="font-semibold">Finken</span> by <span className="font-semibold">Nexol Systems</span>
+        </span>
+      </span>
+      {version && <span className="text-[11px] opacity-80">Version {version}</span>}
+    </p>
+  );
+}

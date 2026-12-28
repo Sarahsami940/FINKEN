@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Mascot } from '../components/tour/Mascot';
 import { Coach, type TourStep } from '../components/tour/Tour';
-import { BrandLockup } from '../components/ui/BrandMark';
+import { BrandLockup, MadeBy } from '../components/ui/BrandMark';
 import { Button } from '../components/ui/Button';
 import { cn } from '../components/ui/cn';
 import { Field, Input, Select } from '../components/ui/Field';
@@ -163,6 +163,7 @@ function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () 
               )}
             </div>
           </div>
+          <MadeBy className="mt-4" />
         </div>
       </div>
 
@@ -198,6 +199,7 @@ function Welcome({ onStart, onTry, onLogin }: { onStart: () => void; onTry?: () 
             <p className="text-sm font-semibold text-white/60">Finken helps you answer</p>
             {questions(true)}
             <p className="mt-10 max-w-sm text-[15px] leading-relaxed text-white/60">Simple on the surface. Intelligent underneath.</p>
+            <MadeBy tone="white" className="mt-10 items-start text-left" />
           </div>
         </div>
       </div>
@@ -220,6 +222,7 @@ function Frame({ onBack, backLabel = 'Back', coach, children }: { onBack?: () =>
         )}
       </div>
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">{children}</div>
+      <MadeBy className="pb-[env(safe-area-inset-bottom)]" />
     </div>
   );
 }

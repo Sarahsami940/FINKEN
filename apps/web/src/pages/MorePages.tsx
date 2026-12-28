@@ -13,6 +13,7 @@ import { FeedbackButton } from '../components/beta/Beta';
 import { JoinSpaceCard, SpacePeopleDialog } from '../components/sharing/SpacePeople';
 import { Mascot } from '../components/tour/Mascot';
 import { replayTour } from '../components/tour/Tour';
+import { MadeBy } from '../components/ui/BrandMark';
 import { Button, IconButton } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
@@ -25,6 +26,7 @@ import { account } from '../data/account';
 import { useAppState } from '../data/hooks';
 import { usePlan } from '../data/plan';
 import { store } from '../data/store';
+import { RELEASE } from '../data/usage';
 import { BackLink } from './MoneyPages';
 
 export function MorePage() {
@@ -67,6 +69,7 @@ export function MorePage() {
           <FeedbackButton />
         </div>
       )}
+      <MadeBy version={RELEASE} className="mt-10 mb-2" />
     </div>
   );
 }

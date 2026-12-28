@@ -24,6 +24,7 @@ import { Link, useParams } from 'react-router-dom';
 import { FeedbackButton, USAGE_EXPLAINED, useUsageChoice } from '../components/beta/Beta';
 import { SecurityCard } from '../components/beta/SecurityCard';
 import { TimeZonePicker } from '../components/TimeZonePicker';
+import { MadeBy } from '../components/ui/BrandMark';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
@@ -40,7 +41,7 @@ import { leaveFinken, unsentChanges } from '../data/session';
 import { store } from '../data/store';
 import type { SyncStatus } from '../data/sync';
 import { setTheme, useTheme } from '../data/theme';
-import { track } from '../data/usage';
+import { RELEASE, track } from '../data/usage';
 import { PrototypeNotice, RegisterForm } from '../onboarding/AuthForms';
 import { MoveData } from '../onboarding/MoveData';
 import { BackButton, BackLink } from './MoneyPages';
@@ -610,6 +611,7 @@ export function SettingsPage() {
                 </span>
               </button>
             </div>
+            <MadeBy version={RELEASE} className="mt-3 mb-2" />
           </div>
         </>
       )}
