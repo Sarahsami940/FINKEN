@@ -46,7 +46,7 @@ import type {
 } from '@finken/domain/types';
 import { account } from './account';
 import { AuthError, type AuthService, GUEST_ID, LocalAuthService, type RegistrationInput } from './auth';
-import { AuditedStorage, type CollectionName, createStorage, type Entity, type SpaceRole, type SpaceSharing, type StorageAdapter } from './storage';
+import { AuditedStorage, type CollectionName, createStorage, type Entity, type SpaceRole, type SpaceSharing, type StorageAdapter, type StorageChange } from './storage';
 
 export interface AppState {
   ready: boolean;
@@ -565,6 +565,71 @@ export class AppStore {
     this.persist(this.purgeSpaces([id]));
     if (wasActive) this.setActiveSpace(nextActive.id);
     return true;
+  }
+
+  /**
+   * Starts a Space fresh: every transaction, budget, goal, regular payment,
+   * person and debt in it is deleted. Money moved to or from another Space
+   * goes from both sides, as the two halves always go together. With
+   * `everything`, its accounts and categories also go back to the ones a new
+   * Space starts with; otherwise they stay, with their opening balances.
+   * Only the owner may do this, and it reaches the server as one change.
+   */
+  async resetSpace(id: ID, everything: boolean): Promise<Result> {
+    const space = this.state.spaces.find((sp) => sp.id === id);
+    if (!space) return { ok: false, error: 'That Space no longer exists.' };
+    if (this.roleIn(id) !== 'owner') return { ok: false, error: 'Only the owner of a Space can start it fresh.' };
+    const s = this.state;
+    const ids = (items: { id: ID }[]) => items.map((i) => i.id);
+    const inSpace = <T extends { spaceId: ID }>(items: T[]) => items.filter((i) => i.spaceId === id);
+    const pairs = new Set(inSpace(s.transactions).map((t) => t.pairId));
+    const goneTransactions = new Set(ids(s.transactions.filter((t) => t.spaceId === id || pairs.has(t.id))));
+    const change: Required<StorageChange> = {
+      puts: {},
+      deletes: {
+        transactions: [...goneTransactions],
+        recurring: ids(inSpace(s.recurring)),
+        people: ids(inSpace(s.people)),
+        obligations: ids(inSpace(s.obligations)),
+        budgets: ids(inSpace(s.budgets)),
+        goals: ids(inSpace(s.goals)),
+        goalEntries: ids(inSpace(s.goalEntries)),
+      },
+    };
+    let { categories, accounts } = s;
+    if (everything) {
+      const freshCategories = defaultCategories(id, space.type);
+      const freshAccounts = defaultAccounts(id);
+      const kept = new Set([...ids(freshCategories), ...ids(freshAccounts)]);
+      change.deletes.categories = ids(inSpace(s.categories)).filter((x) => !kept.has(x));
+      change.deletes.accounts = ids(inSpace(s.accounts)).filter((x) => !kept.has(x));
+      change.puts.categories = freshCategories;
+      change.puts.accounts = freshAccounts;
+      categories = [...categories.filter((c) => c.spaceId !== id), ...freshCategories];
+      accounts = [...accounts.filter((a) => a.spaceId !== id), ...freshAccounts];
+    }
+    this.set({
+      transactions: s.transactions.filter((t) => !goneTransactions.has(t.id)),
+      recurring: s.recurring.filter((r) => r.spaceId !== id),
+      people: s.people.filter((p) => p.spaceId !== id),
+      obligations: s.obligations.filter((o) => o.spaceId !== id),
+      budgets: s.budgets.filter((b) => b.spaceId !== id),
+      goals: s.goals.filter((g) => g.spaceId !== id),
+      goalEntries: s.goalEntries.filter((e) => e.spaceId !== id),
+      categories,
+      accounts,
+    });
+    try {
+      if (this.storage.apply) await this.storage.apply(change);
+      else {
+        for (const [c, list] of Object.entries(change.deletes) as [CollectionName, ID[]][]) await this.storage.removeMany(c, list);
+        for (const [c, list] of Object.entries(change.puts) as [CollectionName, Entity[]][]) await this.storage.putMany(c, list);
+      }
+    } catch (err) {
+      console.error('Finken could not start a Space fresh', err);
+      return { ok: false, error: 'The Space could not be cleared on this device. Try again.' };
+    }
+    return { ok: true };
   }
 
   // ── Transactions ─────────────────────────────────────────────────────────

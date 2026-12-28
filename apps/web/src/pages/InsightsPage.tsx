@@ -18,13 +18,14 @@ import { inPeriod, spendingByCategory, spendingByType, summarize } from '@finken
 import { colorOf } from '@finken/domain/palette';
 import { frequencyLabel } from '@finken/domain/planning';
 import type { Category, Transaction } from '@finken/domain/types';
-import { ChevronDown, Info, ShieldCheck, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
+import { Info, ShieldCheck, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { LineChart } from '../components/charts/LineChart';
 import { MiniBars } from '../components/charts/MiniBars';
 import { TextLink } from '../components/money/DashboardParts';
 import { CategoryIcon } from '../components/money/parts';
+import { SafeBreakdown } from '../components/money/SafeBreakdown';
 import { SpendTypesCard, WhereItWentCard } from '../components/money/SpendingCards';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
@@ -112,46 +113,9 @@ function SafeToSpendCard() {
         </div>
       </div>
 
-      <details className="group mt-6">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-bold text-ink [&::-webkit-details-marker]:hidden">
-          How this is worked out
-          <ChevronDown aria-hidden className="size-4 text-ink-3 transition-transform group-open:rotate-180" />
-        </summary>
-        <ul className="mt-2 divide-y divide-line border-y border-line">
-          {safe.lines.map((line) => {
-            const adds = line.key === 'available';
-            return (
-              <li key={line.key} className={cn('flex gap-3 py-3', !line.included && 'opacity-55')}>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
-                    {line.optional ? (
-                      <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
-                        <input
-                          type="checkbox"
-                          checked={line.included}
-                          onChange={(e) => setOptions((o) => ({ ...o, [line.optional!]: e.target.checked }))}
-                          className="size-4 accent-[var(--color-accent)]"
-                        />
-                        {line.label}
-                      </label>
-                    ) : (
-                      <span className="text-sm font-semibold text-ink">{line.label}</span>
-                    )}
-                  </span>
-                  <span className={cn('mt-0.5 block text-xs leading-relaxed text-ink-3', line.optional && 'pl-6')}>{line.explanation}</span>
-                </span>
-                <span className={cn('money shrink-0 text-sm font-bold', adds ? 'text-ink' : line.included && line.amount > 0 ? 'text-negative' : 'text-ink-3')}>
-                  {adds ? money(line.amount) : `−${money(line.amount)}`}
-                </span>
-              </li>
-            );
-          })}
-          <li className="flex items-center justify-between gap-3 py-3">
-            <span className="text-sm font-bold text-ink">Estimated safe to spend</span>
-            <span className={cn('money text-base font-extrabold', negative ? 'text-negative' : 'text-ink')}>{negative ? `−${money(-safe.amount)}` : money(safe.amount)}</span>
-          </li>
-        </ul>
-      </details>
+      <div className="mt-6">
+        <SafeBreakdown safe={safe} currency={currency} onToggle={(option, on) => setOptions((o) => ({ ...o, [option]: on }))} />
+      </div>
 
       {safe.expectedIn > 0 && (
         <p className="mt-4 rounded-control bg-positive-soft px-3.5 py-3 text-sm text-ink">
@@ -164,7 +128,7 @@ function SafeToSpendCard() {
       )}
       <p className="mt-4 flex gap-2 text-xs leading-relaxed text-ink-3">
         <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-        This is an estimate based on recorded information, not a guaranteed available bank balance. Untick a line to see the figure without it.
+        This is an estimate based on recorded information, not a guaranteed available bank balance. Open a line and untick it to see the figure without it.
       </p>
     </Card>
   );

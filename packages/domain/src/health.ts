@@ -6,9 +6,9 @@
  * line so the user can see exactly where every figure comes from.
  */
 import { budgetAdherence, completeMonths } from './analytics';
-import { addDays, diffDays, inRange, monthRange, today } from './dates';
+import { addDays, diffDays, formatDay, inRange, monthRange, today } from './dates';
 import { floorToMajor } from './format';
-import { owedSummary, owedToYouKind, summarize, totalBalance } from './money';
+import { accountBalances, owedSummary, owedToYouKind, summarize, totalBalance } from './money';
 import { budgetPeriod, budgetSpent, budgetStatus, goalStatus } from './planning';
 import type { Account, Budget, Goal, GoalEntry, ISODate, Obligation, Recurring, Transaction } from './types';
 import { type ExpectedEvent, expectedEvents } from './upcoming';
@@ -47,6 +47,18 @@ export interface SafeLine {
   /** Lines that depend on a choice can be switched off. */
   optional?: keyof SafeToSpendOptions;
   included: boolean;
+  /** What makes up the amount, one entry per account, bill, budget or goal. They add up to `amount`. */
+  items: SafeItem[];
+}
+
+export interface SafeItem {
+  key: string;
+  label: string;
+  amount: number;
+  /** A short note, such as a due date or what a budget has left. */
+  detail?: string;
+  /** Where the record behind it lives. */
+  to?: string;
 }
 
 export interface SafeToSpend {
@@ -74,7 +86,8 @@ export function safeToSpend(input: PlanningInput, options: SafeToSpendOptions = 
   const until = monthRange(anchor).to;
   const days = diffDays(anchor, until) + 1;
   const accounts = input.accounts.filter((a) => !a.archived);
-  const available = totalBalance(accounts, input.transactions);
+  const balances = accountBalances(accounts, input.transactions);
+  const available = balances.reduce((sum, b) => sum + b.balance, 0);
   const events = expectedEvents({ recurring: input.recurring, obligations: input.obligations, transactions: input.transactions }, { from: anchor, to: until }, anchor);
   const out = events.filter((e) => e.direction === 'out');
   const bills = out.filter((e) => e.kind === 'bill');
@@ -87,12 +100,20 @@ export function safeToSpend(input: PlanningInput, options: SafeToSpendOptions = 
   const billsIn = (range: { from: ISODate; to: ISODate }, categoryId?: string) =>
     bills.filter((e) => inRange(e.date, range) && (!categoryId || e.categoryId === categoryId)).reduce((s, e) => s + e.amount, 0);
   let budgetReserve = 0;
+  const budgetItems: SafeItem[] = [];
+  const budgetItem = (b: Budget, left: number, kept: number, billsInside: number) => {
+    const parts = [`${b.amount > 0 ? Math.max(0, Math.round((left / b.amount) * 100)) : 0}% of the budget left`];
+    if (billsInside > 0 && kept > 0) parts.push('bills inside it are counted above');
+    budgetItems.push({ key: b.id, label: b.name, amount: kept, detail: left < 0 ? 'Already over budget, so nothing is kept back' : parts.join(', '), to: '/plan/budgets' });
+  };
   const running = input.budgets.filter((b) => SPENDING_BUDGET(b) && budgetPeriod(b, anchor));
   const overall = running.find((b) => !b.categoryId);
   if (overall) {
     const period = budgetPeriod(overall, anchor)!;
     const left = overall.amount - budgetSpent(overall, input.transactions, period);
-    budgetReserve = Math.max(0, left - billsIn({ from: anchor, to: period.to }));
+    const inside = billsIn({ from: anchor, to: period.to });
+    budgetReserve = Math.max(0, left - inside);
+    budgetItem(overall, left, budgetReserve, inside);
   } else {
     const withCategory = new Set(running.filter((b) => b.categoryId && !b.subcategoryId).map((b) => b.categoryId));
     for (const b of running) {
@@ -100,7 +121,10 @@ export function safeToSpend(input: PlanningInput, options: SafeToSpendOptions = 
       if (!b.categoryId || (b.subcategoryId && withCategory.has(b.categoryId))) continue;
       const period = budgetPeriod(b, anchor)!;
       const left = b.amount - budgetSpent(b, input.transactions, period);
-      budgetReserve += Math.max(0, left - (b.subcategoryId ? 0 : billsIn({ from: anchor, to: period.to }, b.categoryId)));
+      const inside = b.subcategoryId ? 0 : billsIn({ from: anchor, to: period.to }, b.categoryId);
+      const kept = Math.max(0, left - inside);
+      budgetReserve += kept;
+      budgetItem(b, left, kept, inside);
     }
   }
 
@@ -108,13 +132,34 @@ export function safeToSpend(input: PlanningInput, options: SafeToSpendOptions = 
   const month = monthRange(anchor);
   let savings = 0;
   let setAside = 0;
+  const goalItems: SafeItem[] = [];
+  const savingItems: SafeItem[] = [];
   for (const g of input.goals) {
     const s = goalStatus(g, input.goalEntries, anchor);
-    setAside += Math.max(0, Math.min(s.saved, g.targetAmount));
+    const held = Math.max(0, Math.min(s.saved, g.targetAmount));
+    setAside += held;
+    if (held > 0)
+      goalItems.push({ key: g.id, label: g.name, amount: held, detail: s.reached ? 'Goal reached' : `${Math.round(s.progress * 100)}% of the target`, to: '/plan/goals' });
     if (!s.monthlyNeeded) continue;
     const thisMonth = input.goalEntries.filter((e) => e.goalId === g.id && inRange(e.date, month)).reduce((sum, e) => sum + e.amount, 0);
-    savings += Math.max(0, Math.min(s.monthlyNeeded - thisMonth, s.remaining));
+    const need = Math.max(0, Math.min(s.monthlyNeeded - thisMonth, s.remaining));
+    savings += need;
+    if (need > 0)
+      savingItems.push({
+        key: g.id,
+        label: g.name,
+        amount: need,
+        detail: thisMonth > 0 ? "The rest of this month's share" : "This month's share to stay on time",
+        to: '/plan/goals',
+      });
   }
+  const eventItem = (e: ExpectedEvent): SafeItem => ({
+    key: e.key,
+    label: e.title,
+    amount: e.amount,
+    detail: e.date < anchor ? `Overdue since ${formatDay(e.date)}` : e.date === anchor ? 'Due today' : `Due ${formatDay(e.date)}`,
+    to: '/plan/bills',
+  });
 
   const lines: SafeLine[] = [
     {
@@ -123,6 +168,7 @@ export function safeToSpend(input: PlanningInput, options: SafeToSpendOptions = 
       amount: available,
       explanation: `What your ${accounts.length} ${accounts.length === 1 ? 'account holds' : 'accounts hold'} according to your records.`,
       included: true,
+      items: balances.map((b) => ({ key: b.account.id, label: b.account.name, amount: b.balance, to: '/money' })),
     },
     {
       key: 'goals',
@@ -131,6 +177,7 @@ export function safeToSpend(input: PlanningInput, options: SafeToSpendOptions = 
       explanation: 'Money you have put towards savings goals. It is still in your accounts, but it is spoken for.',
       optional: 'protectGoals',
       included: options.protectGoals,
+      items: goalItems,
     },
     {
       key: 'bills',
@@ -141,6 +188,7 @@ export function safeToSpend(input: PlanningInput, options: SafeToSpendOptions = 
           ? 'Nothing from your recurring bills falls due before the end of the month.'
           : `${bills.length} ${bills.length === 1 ? 'payment' : 'payments'} due by the end of the month, including anything overdue.`,
       included: true,
+      items: bills.map(eventItem),
     },
     {
       key: 'owed',
@@ -148,6 +196,7 @@ export function safeToSpend(input: PlanningInput, options: SafeToSpendOptions = 
       amount: owedTotal,
       explanation: 'Loan instalments and amounts owed to others that fall due by the end of the month.',
       included: true,
+      items: out.filter((e) => e.kind !== 'bill').map(eventItem),
     },
     {
       key: 'budgets',
@@ -158,6 +207,7 @@ export function safeToSpend(input: PlanningInput, options: SafeToSpendOptions = 
         : 'What your category budgets still allow this period, less the bills already counted above.',
       optional: 'reserveBudgets',
       included: options.reserveBudgets,
+      items: budgetItems.filter((i) => i.amount > 0 || i.detail?.startsWith('Already')),
     },
     {
       key: 'savings',
@@ -166,6 +216,7 @@ export function safeToSpend(input: PlanningInput, options: SafeToSpendOptions = 
       explanation: 'What your goals with a target date still need this month to stay on schedule.',
       optional: 'reserveSavings',
       included: options.reserveSavings,
+      items: savingItems,
     },
   ];
   const amount = lines.reduce((sum, l) => (!l.included ? sum : l.key === 'available' ? sum + l.amount : sum - l.amount), 0);

@@ -20,7 +20,7 @@
  * A failed connection is never a refusal: the outbox simply waits.
  */
 import { type ApiClient, ApiError } from './api';
-import type { CollectionName, Entity, SpaceRole, SpaceSharing, StorageAdapter, StorageEvent } from './storage';
+import type { CollectionName, Entity, SpaceRole, SpaceSharing, StorageAdapter, StorageChange, StorageEvent } from './storage';
 
 const LOCAL: ReadonlySet<CollectionName> = new Set(['users', 'credentials', 'meta', 'outbox']);
 const CURSOR_KEY = 'sync:cursor';
@@ -142,6 +142,29 @@ export class SyncedStorage implements StorageAdapter {
     await this.cache.removeMany(collection, ids);
     return this.record((m) => {
       m.deletes[collection] = [...new Set([...(m.deletes[collection] ?? []), ...ids])];
+    });
+  }
+
+  /** One outbox entry for the whole change, so the server sees it as one batch. */
+  async apply(change: StorageChange): Promise<void> {
+    const puts = Object.entries(change.puts ?? {}).filter(([c, items]) => !LOCAL.has(c as CollectionName) && items?.length) as [CollectionName, Entity[]][];
+    const putIds = new Set(puts.flatMap(([, items]) => items.map((i) => i.id)));
+    const deletes = (Object.entries(change.deletes ?? {}) as [CollectionName, string[]][])
+      .filter(([c]) => !LOCAL.has(c))
+      .map(([c, ids]) => [c, ids.filter((id) => !putIds.has(id))] as [CollectionName, string[]])
+      .filter(([, ids]) => ids.length);
+    for (const [c, ids] of deletes) await this.cache.removeMany(c, ids);
+    for (const [c, items] of puts) await this.cache.putMany(c, items);
+    if (!puts.length && !deletes.length) return;
+    return this.record((m) => {
+      for (const [c, ids] of deletes) m.deletes[c] = [...new Set([...(m.deletes[c] ?? []), ...ids])];
+      for (const [c, items] of puts) {
+        const latest = new Map((m.puts[c] ?? []).map((i) => [i.id, i]));
+        for (const item of items) latest.set(item.id, item);
+        m.puts[c] = [...latest.values()];
+        const ids = new Set(items.map((i) => i.id));
+        if (m.deletes[c]) m.deletes[c] = m.deletes[c]!.filter((id) => !ids.has(id));
+      }
     });
   }
 

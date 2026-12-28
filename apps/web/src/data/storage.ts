@@ -59,7 +59,17 @@ export interface StorageAdapter {
   putMany<T extends Entity>(collection: CollectionName, items: T[]): Promise<void>;
   remove(collection: CollectionName, id: string): Promise<void>;
   removeMany(collection: CollectionName, ids: string[]): Promise<void>;
+  /**
+   * Saves and deletes across collections as one change. A server applies it
+   * all or nothing, so records that point at each other can go together.
+   */
+  apply?(change: StorageChange): Promise<void>;
   clearAll(): Promise<void>;
+}
+
+export interface StorageChange {
+  puts?: Partial<Record<CollectionName, Entity[]>>;
+  deletes?: Partial<Record<CollectionName, string[]>>;
 }
 
 const DB_NAME = 'finken';

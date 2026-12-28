@@ -76,7 +76,7 @@ test('moves browser data into the account, then exports and deletes the account'
   // A copy of everything.
   await page.goto(`${ACCOUNT_URL}/more/settings/data`);
   await expect(page.getByText(/^Up to date/)).toBeVisible();
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download all your data' }).click()]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Full copy (JSON)' }).click()]);
   expect(download.suggestedFilename()).toMatch(/^finken-export-\d{4}-\d{2}-\d{2}\.json$/);
   const data = JSON.parse(await readFile((await download.path())!, 'utf8')) as { profile: { email: string }; records: { transactions: { id: string; amount: number }[] } };
   expect(data.profile.email).toBe('dana@example.com');

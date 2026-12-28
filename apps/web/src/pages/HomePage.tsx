@@ -16,10 +16,12 @@ import { ALERT_STYLE } from '../components/money/budgetStyle';
 import { TextLink } from '../components/money/DashboardParts';
 import { GettingStarted } from '../components/money/GettingStarted';
 import { TransactionItem } from '../components/money/parts';
+import { SafeBreakdown } from '../components/money/SafeBreakdown';
 import { SpendTypesCard, WhereItWentCard } from '../components/money/SpendingCards';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
+import { Modal } from '../components/ui/Modal';
 import { CountUp, SplitTitle } from '../components/ui/motion';
 import { useAppState, useSpaceData } from '../data/hooks';
 
@@ -62,6 +64,7 @@ export function HomePage() {
   const { space, currency, transactions, categories, accounts, recurring, budgets, goals, goalEntries, people, obligations } = useSpaceData();
   const { openMenu, openDetail, canAdd } = useAddFlow();
   const [spend, setSpend] = useState<SpendType | ''>('');
+  const [explaining, setExplaining] = useState(false);
   // A shared Space says so, and who it is shared with or by.
   const sharedNote = useSharingNote(space?.id);
   const now = today();
@@ -154,15 +157,19 @@ export function HomePage() {
 
         {/* 1. What can I spend? */}
         <section data-tour="home-safe" className="card-hero rounded-card p-5 sm:p-6" aria-labelledby="safe-heading">
-          <p id="safe-heading" className="text-sm font-semibold text-white/70">
-            Safe to spend until {formatDay(view.safe.until)}
-          </p>
-          <Link to="/insights/overview" className="mt-1 block">
-            <span className={cn('money block text-[34px] font-extrabold leading-tight tracking-tight', view.safe.amount < 0 && 'text-red-300')}>
+          <button type="button" onClick={() => setExplaining(true)} className="-m-2 block w-[calc(100%+1rem)] rounded-control p-2 text-left hover:bg-white/5">
+            <span id="safe-heading" className="flex items-center justify-between gap-2 text-sm font-semibold text-white/70">
+              Safe to spend until {formatDay(view.safe.until)}
+              <span className="flex items-center gap-0.5 text-xs font-semibold text-white/80">
+                See how
+                <ChevronRight aria-hidden className="size-3.5" />
+              </span>
+            </span>
+            <span className={cn('money mt-1 block text-[34px] font-extrabold leading-tight tracking-tight', view.safe.amount < 0 && 'text-red-300')}>
               <CountUp value={view.safe.amount} format={(n) => formatMoney(n, currency)} />
             </span>
-          </Link>
-          <p className="mt-1 text-[13px] leading-relaxed text-white/60">After bills, repayments, budgets and savings. Expected income isn't counted.</p>
+            <span className="mt-1 block text-[13px] leading-relaxed text-white/60">After bills, repayments, budgets and savings. Expected income isn't counted.</span>
+          </button>
           <div className="mt-5 grid grid-cols-2 gap-3">
             <Link to="/money" className="block rounded-control hover:bg-white/5">
               <span className="block text-xs font-semibold text-white/60">
@@ -297,6 +304,23 @@ export function HomePage() {
           </Link>
         )}
       </div>
+      <Modal
+        open={explaining}
+        onClose={() => setExplaining(false)}
+        title="How your money is split"
+        description={`From today to ${formatDay(view.safe.until)}, from what you have recorded.`}
+      >
+        <SafeBreakdown safe={view.safe} currency={currency} />
+        {view.safe.expectedIn > 0 && (
+          <p className="mt-4 rounded-control bg-canvas px-3.5 py-3 text-[13px] leading-relaxed text-ink-2">
+            <span className="money font-bold text-positive">{formatMoney(view.safe.expectedIn, currency)}</span> is expected to come in before {formatDay(view.safe.until)}. It is
+            added once it arrives.
+          </p>
+        )}
+        <p className="mt-4 text-xs leading-relaxed text-ink-3">
+          Tap a line to see each item. This is an estimate from your records, not your bank balance. To try it without budgets or savings, open Insights.
+        </p>
+      </Modal>
     </div>
   );
 }

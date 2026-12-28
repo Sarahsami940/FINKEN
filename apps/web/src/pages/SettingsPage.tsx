@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Database,
   Download,
+  FileSpreadsheet,
   FlaskConical,
   KeyRound,
   LogOut,
@@ -13,6 +14,7 @@ import {
   MonitorSmartphone,
   Palette,
   RefreshCw,
+  RotateCcw,
   Trash2,
   UserRound,
   UserRoundPlus,
@@ -25,11 +27,12 @@ import { TimeZonePicker } from '../components/TimeZonePicker';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { cn } from '../components/ui/cn';
-import { Field, Input } from '../components/ui/Field';
+import { Field, Input, Select } from '../components/ui/Field';
 import { Badge, PageHeader, Segmented } from '../components/ui/Misc';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { account, stopTrying, tryingFinken, useProfile } from '../data/account';
+import { downloadExcel } from '../data/exportExcel';
 import { useAppState } from '../data/hooks';
 import { installApp, usePwa } from '../data/pwa';
 import { turnOffReminders, turnOnReminders, useReminders } from '../data/reminders';
@@ -278,7 +281,7 @@ const SECTIONS: {
   {
     key: 'data',
     title: 'Your data',
-    summary: 'Where it is kept, downloading it, deleting your account',
+    summary: 'Download to Excel, start fresh, where it is kept',
     icon: Database,
     tone: 'bg-sunken text-ink-2',
     group: 'account',
@@ -460,12 +463,37 @@ export function SettingsPage() {
           </p>
         </Card>
 
+        <Card>
+          <CardHeader
+            title="Download your data"
+            subtitle="An Excel file with a sheet each for your transactions, accounts, budgets, goals, goal money, regular payments, money owed and categories, across all your Spaces."
+          />
+          <Button
+            variant="primary"
+            icon={<FileSpreadsheet className="size-4" />}
+            onClick={() => {
+              try {
+                downloadExcel(store.getState());
+                toast('Your Excel file was saved to your downloads');
+                track('export:done');
+              } catch {
+                toast('The Excel file could not be made. Try again.', { tone: 'error' });
+              }
+            }}
+          >
+            Download as Excel
+          </Button>
+        </Card>
+
         {account && (
           <Card>
-            <CardHeader title="Your rights over your data" subtitle="Take a copy of everything Finken holds about you, or delete your account and everything in it." />
+            <CardHeader
+              title="Your rights over your data"
+              subtitle="Take a full copy of everything Finken holds about you, in a format other apps can read, or delete your account and everything in it."
+            />
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button icon={<Download className="size-4" />} disabled={exporting} onClick={() => void downloadAll()}>
-                {exporting ? 'Preparing…' : 'Download all your data'}
+                {exporting ? 'Preparing…' : 'Full copy (JSON)'}
               </Button>
               <Button variant="ghost" className="text-negative hover:text-negative" icon={<Trash2 className="size-4" />} onClick={() => setDeleting(true)}>
                 Delete account
@@ -485,6 +513,8 @@ export function SettingsPage() {
             </Button>
           </Card>
         )}
+
+        <StartFresh />
 
         {user.isGuest && (
           <Card>
@@ -642,5 +672,130 @@ export function SettingsPage() {
         onCancel={() => setLeaving(false)}
       />
     </div>
+  );
+}
+
+/** Clears one Space so its records can be entered again from the beginning. */
+function StartFresh() {
+  const { spaces, activeSpaceId } = useAppState();
+  const toast = useToast();
+  const owned = spaces.filter((sp) => sp.status === 'active' && store.roleIn(sp.id) === 'owner');
+  const [open, setOpen] = useState(false);
+  const [spaceId, setSpaceId] = useState('');
+  const [everything, setEverything] = useState(true);
+  const [confirmText, setConfirmText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!owned.length) return null;
+  const chosen = owned.find((sp) => sp.id === spaceId) ?? owned.find((sp) => sp.id === activeSpaceId) ?? owned[0];
+
+  function begin() {
+    setSpaceId(chosen.id);
+    setEverything(true);
+    setConfirmText('');
+    setError(null);
+    setOpen(true);
+  }
+
+  async function clear() {
+    setBusy(true);
+    setError(null);
+    const result = await store.resetSpace(chosen.id, everything);
+    setBusy(false);
+    if (!result.ok) return setError(result.error);
+    setOpen(false);
+    store.setActiveSpace(chosen.id);
+    toast(`${chosen.name} is starting fresh`);
+  }
+
+  const choices = [
+    {
+      value: true,
+      title: 'Clear everything',
+      detail: 'Accounts and categories go back to how a new Space starts: Cash and Bank Account at zero, and the usual categories.',
+    },
+    {
+      value: false,
+      title: 'Keep accounts and categories',
+      detail: 'Your accounts keep their names and opening balances, and your own categories stay.',
+    },
+  ];
+
+  return (
+    <>
+      <Card>
+        <CardHeader
+          title="Start fresh"
+          subtitle="Clear a Space and enter things again from the beginning: transactions, budgets, goals, regular payments, people and debts. Use it when your records have got muddled."
+        />
+        <Button variant="ghost" className="text-negative hover:text-negative" icon={<RotateCcw className="size-4" />} onClick={begin}>
+          Start a Space fresh
+        </Button>
+      </Card>
+      <Modal
+        open={open}
+        onClose={() => !busy && setOpen(false)}
+        size="sm"
+        title={`Start ${chosen.name} fresh?`}
+        description="What you clear is deleted for good. This cannot be undone."
+        footer={
+          <Button variant="danger" size="lg" block disabled={confirmText.trim().toUpperCase() !== 'RESET' || busy} onClick={() => void clear()}>
+            {busy ? 'Clearing…' : `Clear ${chosen.name}`}
+          </Button>
+        }
+      >
+        <div className="space-y-4">
+          {owned.length > 1 && (
+            <Field label="Space">
+              {(id) => (
+                <Select id={id} value={chosen.id} onChange={(e) => setSpaceId(e.target.value)}>
+                  {owned.map((sp) => (
+                    <option key={sp.id} value={sp.id}>
+                      {sp.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          )}
+          <div role="radiogroup" aria-label="What to clear" className="space-y-2">
+            {choices.map((c) => (
+              <button
+                key={c.title}
+                type="button"
+                role="radio"
+                aria-checked={everything === c.value}
+                onClick={() => setEverything(c.value)}
+                className={cn(
+                  'flex w-full gap-3 rounded-2xl border p-3.5 text-left transition-colors',
+                  everything === c.value ? 'border-accent bg-accent-soft/50' : 'border-line hover:border-line-strong',
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    'mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border-2',
+                    everything === c.value ? 'border-accent' : 'border-line-strong',
+                  )}
+                >
+                  {everything === c.value && <span className="size-2 rounded-full bg-accent" />}
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold text-ink">{c.title}</span>
+                  <span className="mt-0.5 block text-[13px] leading-relaxed text-ink-3">{c.detail}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="text-[13px] leading-relaxed text-ink-3">
+            Your other Spaces are not touched, except that money moved between them and {chosen.name} is removed from both sides.
+            {account ? ' Download your data first if you want a copy.' : ''}
+          </p>
+          <Field label="Type RESET to confirm" error={error}>
+            {(id) => <Input id={id} autoComplete="off" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />}
+          </Field>
+        </div>
+      </Modal>
+    </>
   );
 }
