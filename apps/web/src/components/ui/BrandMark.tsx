@@ -46,6 +46,9 @@ export function BrandLockup({ tone = 'brand', size = 'md', className }: { tone?:
   );
 }
 
+/** The maker's website. */
+export const NEXOL_URL = 'https://nexol.systems';
+
 /**
  * The quiet maker's line: "Finken by Nexol Systems", for the foot of a page.
  * With `version`, the release follows on a second line.
@@ -56,7 +59,15 @@ export function MadeBy({ tone = 'brand', version, className }: { tone?: Tone; ve
       <span className="inline-flex items-center gap-1.5">
         <WingMark tone={tone} className="h-3.5 opacity-80" />
         <span>
-          <span className="font-semibold">Finken</span> by <span className="font-semibold">Nexol Systems</span>
+          <span className="font-semibold">Finken</span> by{' '}
+          <a
+            href={NEXOL_URL}
+            target="_blank"
+            rel="noopener"
+            className={cn('font-semibold underline decoration-current/30 underline-offset-2 transition-colors', tone === 'white' ? 'hover:text-white' : 'hover:text-ink')}
+          >
+            Nexol Systems
+          </a>
         </span>
       </span>
       {version && <span className="text-[11px] opacity-80">Version {version}</span>}
