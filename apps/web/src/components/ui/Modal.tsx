@@ -124,8 +124,8 @@ export function Modal({ open, onClose, title, description, children, footer, siz
             <X className="size-5" />
           </IconButton>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">{children}</div>
-        {footer && <footer className="safe-bottom border-t border-line px-5 py-4 sm:px-6">{footer}</footer>}
+        <div className={cn('min-h-0 flex-1 overflow-y-auto px-5 pt-4 sm:px-6', footer ? 'pb-4' : 'pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-5')}>{children}</div>
+        {footer && <footer className="border-t border-line px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5">{footer}</footer>}
       </div>
     </div>,
     document.body,
